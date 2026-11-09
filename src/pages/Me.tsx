@@ -4,7 +4,56 @@ import { useAuth } from '../auth/AuthContext'
 import { signOut } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
 import { BackHeader } from '../components/BackHeader'
+import { formatPace, pickDefaultPace } from '../lib/pace'
+import { usePaceData } from '../pace/usePaceData'
 import styles from '../styles/Auth.module.css'
+import paceStyles from '../styles/Pace.module.css'
+
+function AppliedPace({ userId, canEdit }: { userId: string; canEdit: boolean }) {
+  const { state, reload } = usePaceData(userId)
+  if (state.status === 'idle' || state.status === 'loading') {
+    return <div className={styles.skeleton} aria-busy="true" aria-label="페이스 불러오는 중" />
+  }
+  if (state.status === 'error') {
+    return (
+      <p className={styles.cardText}>
+        페이스를 불러오지 못했어요.{' '}
+        <button type="button" className={styles.secondary} onClick={reload}>
+          다시 시도
+        </button>
+      </p>
+    )
+  }
+  const { pace, defaults, gender, birthYear } = state.data
+  return (
+    <div>
+      {pace ? (
+        <p className={paceStyles.summary}>
+          평소 <strong>{formatPace(pace.normal_sec_per_km)}</strong>/km
+          {' · '}
+          {pace.sprint_sec_per_km ? (
+            <>
+              전력 <strong>{formatPace(pace.sprint_sec_per_km)}</strong>/km
+            </>
+          ) : (
+            '전력 미입력'
+          )}
+        </p>
+      ) : (
+        <p className={paceStyles.summary}>
+          기본 페이스 <strong>{formatPace(pickDefaultPace(defaults, gender, birthYear))}</strong>/km
+          <br />
+          <span className={styles.cardText}>{gender && birthYear ? '연령·성별 평균' : '연령·성별을 몰라서 30대 여성 평균'}을 쓰고 있어요</span>
+        </p>
+      )}
+      {canEdit && (
+        <div className={styles.links}>
+          <Link to="/pace">{pace ? '페이스 수정' : '내 페이스 입력하기'}</Link>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const PROVIDER_LABEL: Record<string, string> = { kakao: '카카오', google: '구글', email: '이메일' }
 
@@ -79,6 +128,15 @@ export function Me() {
           </section>
         )}
 
+        {auth.status === 'ready' && auth.isAnonymous && auth.user && (
+          <section className={styles.card} aria-labelledby="guest-pace-title">
+            <h2 id="guest-pace-title" className={styles.cardTitle}>
+              지금 적용 중인 페이스
+            </h2>
+            <AppliedPace userId={auth.user.id} canEdit={false} />
+          </section>
+        )}
+
         {auth.status === 'ready' && !auth.isAnonymous && (
           <section className={styles.card} aria-labelledby="member-title">
             <h2 id="member-title" className={styles.cardTitle}>
@@ -87,7 +145,7 @@ export function Me() {
             <p className={styles.cardText}>
               로그인 수단: {providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ') || '없음'}
             </p>
-            <p className={styles.cardText}>페이스 설정은 다음 단계에서 만들어요.</p>
+            <AppliedPace userId={auth.user!.id} canEdit />
             <button type="button" className={styles.secondary} disabled={pending} onClick={onSignOut}>
               {pending ? '로그아웃 중…' : '로그아웃'}
             </button>
