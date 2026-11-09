@@ -1,6 +1,6 @@
-# Run-Navigation ERD (v2.1)
+# Run-Navigation ERD (v3)
 
-> 상태: **v2.1** (v1 2026-11-05, v1.1 2026-11-06 개발자 결정, v2 2026-11-06 API 스파이크 결과 — `docs/spike.md`, **v2.1 2026-11-09 감사·리뷰 수정과 마이그레이션 결정 반영**). 마이그레이션: `supabase/migrations/`. 남은 확인은 낮 시간대 도착 예측값 형식(S2 재실행) 하나다.
+> 상태: **v3** (v1 2026-11-05, v1.1 2026-11-06 개발자 결정, v2 2026-11-06 API 스파이크 결과 — `docs/spike.md`, v2.1 2026-11-09 감사·리뷰 수정과 마이그레이션 결정, **v3 2026-11-09 교수님 추가 요구 반영: 이메일 회원가입·구글 로그인, 관리자 페이지, 중복 요청 방지**). 마이그레이션: `supabase/migrations/`. 남은 확인: 낮 시간대 도착 예측값 형식(S2 재실행), 스파이크 S7(구글·이메일).
 > 근거 문서: `Run-Navigation_인수인계.md` 13번 ERD 초안. 프로젝트 폴더에 CLAUDE.md가 없어 이 인수인계 문서를 기준으로 삼았다.
 > 표기: **[확인 필요]** = 공식 문서·실데이터로 아직 확인하지 못한 내용. **[결정 필요]** = 개발자가 정해야 하는 내용.
 
@@ -30,6 +30,10 @@
 | **변경 (v2.1)** | `bus_arrival_at` = **서버 `now()` + `predictTimeSec1`** | `queryTime`은 시간대 없는 KST 문자열이라 UTC로 도는 Edge Function에서 9시간 어긋난다(감사 1) |
 | **추가 (v2.1)** | `trip_results.search_id` UNIQUE | 전력 토글로 같은 검색에 추천 행이 2개 생겨도 [뛰기]는 검색당 한 번만 기록된다(감사 3) |
 | **변경 (v2.1)** | `recommendations.required_pace_sec` NULL 허용 | 남은 시간이 0 이하면 필요 페이스를 계산할 수 없다(NULL = 도달 불가) |
+| **추가 (v3)** | 로그인 수단: **이메일 회원가입, 구글 로그인** (기존: 익명, 카카오) | 교수님 요구. 모든 수단이 `auth.users`에 모이므로 기존 테이블은 바뀌지 않는다(3.6) |
+| **추가 (v3)** | `admins` 테이블, 관리자 KPI 함수 `admin_kpi` | 교수님 요구(관리자 페이지). 역할은 별도 테이블에 둔다(Supabase RBAC 문서 권장). `profiles`에 두면 사용자가 자기 행을 고쳐 관리자가 될 수 있다 |
+| **추가 (v3)** | `searches.client_request_id` + UNIQUE(user_id, client_request_id), `recommendations` UNIQUE(search_id, judge_mode) | 교수님 요구(중복 요청 방지). [길찾기]·[추천]을 연달아 눌러도 행과 외부 API 호출이 한 번만 생긴다(4절 시나리오 6) |
+| **변경 (v3)** | RPC `start_run`·`mark_arrived`·`report_result`·`hide_search`를 **멱등**으로 | 같은 요청을 다시 보내면 에러 대신 같은 결과를 돌려준다. 다른 값으로 바꾸려는 요청만 거부한다 |
 | 제외 유지 | `run_records`(6번 기술 구조 초안에 있던 테이블) | MVP(P1)에는 필요 없다. P2 경사도 보정을 할 때 추가한다 |
 
 ---
@@ -44,6 +48,7 @@
 erDiagram
     auth_users ||--|| profiles : "1:1 (가입 시 트리거로 생성)"
     profiles ||--o| pace_profiles : "1:0..1"
+    profiles ||--o| admins : "1:0..1 (관리자만)"
     profiles |o--o{ recommendations : "0..1:N (user_id NULL 허용)"
     profiles |o--o{ searches : "0..1:N (user_id NULL 허용)"
     searches |o--o{ recommendations : "0..1:N (환승 검색만)"
@@ -72,6 +77,12 @@ erDiagram
         int sprint_sec_per_km "NULL, 120~1200, normal보다 빨라야 함"
         text source "NN, level|manual(수준값을 고쳤거나 직접 입력)"
         timestamptz updated_at "NN, default now()"
+    }
+
+    admins {
+        uuid user_id PK,FK "NN, profiles.id, ON DELETE CASCADE"
+        timestamptz granted_at "NN, default now()"
+        text note "NULL, 지정 사유"
     }
 
     pace_levels {
@@ -103,7 +114,7 @@ erDiagram
     }
 
     recommendations {
-        uuid id PK "NN, 검색 x 판단 모드당 최상위 후보 1행"
+        uuid id PK "NN, UNIQUE(search_id, judge_mode)"
         uuid user_id FK "NULL, profiles.id, ON DELETE SET NULL"
         uuid search_id FK "NULL, searches.id, ON DELETE SET NULL"
         timestamptz created_at "NN, default now()"
@@ -146,6 +157,7 @@ erDiagram
     searches {
         uuid id PK "NN, gen_random_uuid()"
         uuid user_id FK "NULL, profiles.id, ON DELETE SET NULL"
+        uuid client_request_id "NN, 클라이언트 요청 키, UNIQUE(user_id, client_request_id)"
         timestamptz created_at "NN, default now()"
         text mode "NN, run_eta|target_time|transfer"
         text dest_name "NN"
@@ -167,6 +179,7 @@ erDiagram
 |---|---|---|
 | auth.users – profiles | 1:1 | `auth.users`에 insert될 때 트리거로 profiles 행을 만든다. 익명 사용자도 포함한다 |
 | profiles – pace_profiles | 1:0..1 | 페이스를 입력한 사용자에게만 행이 있다 |
+| profiles – admins | 1:0..1 | 관리자로 지정된 사용자에게만 행이 있다. 지정은 SQL Editor에서만 한다 |
 | profiles – recommendations | 0..1:N | 사용자가 삭제되면 user_id가 NULL이 되고, 행은 KPI용으로 남는다 |
 | profiles – searches | 0..1:N | recommendations와 같은 이유로 SET NULL |
 | searches – recommendations | 0..1:N | 환승 검색에서 나온 추천만 search_id를 가진다. 전력 토글을 누르면 같은 검색에 행이 하나 더 생긴다 |
@@ -187,7 +200,8 @@ erDiagram
 | bus_stops | P1 러닝 환승 추천: 주변 정류소 캐시. 리스크 5(API 호출 한도) 대응 |
 | recommendations | P1 환승 추천의 판단 기록. KPI(ETA 오차, 탑승 성공률, 평균 단축 시간)의 예측값 원천. 횡단보도 개수·대기 합계(리스크 1, 오차 예산)도 여기에 남긴다 |
 | trip_results | KPI: 탑승 성공률(boarded), ETA 오차(run_started_at~arrived_at), 추천 수락률(행 존재 여부) |
-| searches | 사용자 기능: 최근 검색한 목적지. KPI: 러닝 탭 사용률(mode별 건수), 재방문율(사용자별 방문 주·일 수). P1 러닝 ETA 길찾기·목표 시간 역계산은 이 테이블에만 기록이 남는다 |
+| admins | 관리자 페이지(교수님 요구): KPI 대시보드 접근 권한 |
+| searches | 중복 요청 방지의 기준 행(`client_request_id`). 사용자 기능: 최근 검색한 목적지. KPI: 러닝 탭 사용률(mode별 건수), 재방문율(사용자별 방문 주·일 수). P1 러닝 ETA 길찾기·목표 시간 역계산은 이 테이블에만 기록이 남는다 |
 
 ---
 
@@ -237,8 +251,25 @@ erDiagram
 1. 첫 방문: 세션이 없으면 `signInAnonymously()`를 호출한다. 트리거가 profiles 행을 만든다(모든 컬럼 NULL).
 2. 카카오 로그인 버튼: 익명 세션이면 `linkIdentity({ provider: 'kakao' })`를 호출한다. 같은 uuid가 유지되므로 기존 기록이 그대로 남는다.
 3. 연결 직후 클라이언트가 `identities[kakao].identity_data.name`으로 `profiles.nickname`을 업데이트한다(결정 10, 3-3). 연결 시점에는 `user_metadata`가 비어 있다.
-4. 콜백 URL에 `identity_already_exists`가 오면 `signInWithOAuth({ provider: 'kakao' })`로 기존 계정에 로그인한다. **익명 기록은 병합하지 않고 버린다**(결정 3). 행은 익명 uuid 아래 DB에 남고 KPI 집계에는 포함된다.
+4. 콜백 URL에 `identity_already_exists`(그 카카오·구글 계정이 이미 다른 사용자에 연결됨) 또는 `email_exists`(그 이메일의 사용자가 이미 있음, S7)가 오면 같은 수단의 `signInWithOAuth`로 기존 계정에 로그인한다. **익명 기록은 병합하지 않고 버린다**(결정 3). 행은 익명 uuid 아래 DB에 남고 KPI 집계에는 포함된다.
 5. 익명 사용자는 연령·성별·페이스를 DB에 저장하지 않는다(결정 2).
+
+### 3.6 로그인 수단 (v3: 이메일 회원가입·구글 추가)
+
+| 수단 | 익명 상태에서 가입·연결 (기록 유지) | 이미 계정이 있을 때 (새 기기 등) | 닉네임 출처 |
+|---|---|---|---|
+| 카카오 | `linkIdentity({ provider: 'kakao' })` (S1 확인) | `signInWithOAuth({ provider: 'kakao' })` | `identities[kakao].identity_data.name` |
+| 구글 | `linkIdentity({ provider: 'google' })` (S7 확인) | `signInWithOAuth({ provider: 'google' })` | `identities[google].identity_data.name` (S7 확인) |
+| 이메일 회원가입 | `updateUser({ email, data: { nickname } })` → `updateUser({ password })` → **`refreshSession()`** (S7 확인: 즉시 비익명이 되지만 새 JWT는 새로고침해야 나온다) | `signInWithPassword({ email, password })` (S7 확인) | 가입 화면에서 입력 → `user_metadata.nickname` |
+
+- 공통 규칙: 비익명 세션이 처음 시작되면 클라이언트가 `profiles.nickname`이 비어 있을 때 위 출처로 채운다.
+- **같은 이메일의 OAuth 자동 연결**: OAuth로 로그인할 때 같은 이메일의 기존 사용자가 있으면 그 사용자에 연결된다(공식 문서, [auth-identity-linking](https://supabase.com/docs/guides/auth/auth-identity-linking)). **S7 확인**: 카카오 계정과 같은 Gmail로 구글 로그인 → 같은 user id, 관리자 권한 유지. 익명 상태에서 `linkIdentity`로 연결하면 `email_exists`로 거부된다.
+- **메일 발송 제약**: Supabase 기본 메일 서버는 **프로젝트 팀원 주소에만, 시간당 2통** 보내고 운영용이 아니다(공식 문서, [auth-smtp](https://supabase.com/docs/guides/auth/auth-smtp)). 외부 SMTP인 Resend도 **본인 도메인을 인증해야** 다른 사람에게 보낼 수 있다([Resend 문서](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)).
+- **결정 16(2026-11-10): 메일 인증을 끈다**(Supabase Email provider의 "Confirm email" 끔). 가입 즉시 계정이 확인된 것으로 처리된다. 익명 해제는 확인된 이메일이 있을 때만 일어나므로(S1 소스 확인), 인증을 끄면 가입 직후 익명이 풀릴 것으로 본다 [S7].
+- **한계(발표 자료에 기재)**
+  - 남의 이메일 주소로도 가입할 수 있다(소유 확인 없음)
+  - 비밀번호 찾기 메일을 일반 사용자에게 보낼 수 없다(기본 메일 서버 제약). 그래서 화면에서 "비밀번호 찾기"를 뺀다
+  - 해결책: 도메인을 구입해 Resend 등 외부 SMTP를 연결하고 메일 인증을 다시 켠다. 코드·DB 변경 없이 Supabase 설정만 바꾸면 된다
 
 ---
 
@@ -254,7 +285,7 @@ erDiagram
 | 도착정보·노선 매칭 | recommendations.route_name, route_id, bus_arrival_at | 카카오 버스 step 첫 좌표 → 경기도 주변정류소(이름 일치 중 **최근접**, 길 양쪽 같은 이름 주의) → 도착정보 routeName(문자열로 변환) 일치로 routeId (S2: 11/11, 26/26). **`predictTimeSec1`이 비어 있으면(운행 종료, `flag=PASS`) 그 노선은 후보에서 뺀다**(감사 2). `bus_arrival_at = now() + predictTimeSec1` |
 | 도보 경로·횡단보도 | 카카오 도보 안내문 → recommendations.crosswalk_count | 시나리오 4 참고 |
 | 판단 기록 | recommendations(pace_source='default', judge_mode='normal', judge_pace_sec, …) | 기본 페이스와 개인 페이스의 정확도를 따로 집계할 수 있다 |
-| "이 정류장으로 뛰기" | RPC `start_run` → trip_results(run_started_at=now(), search_id) | 검색당 한 번만(UNIQUE). 두 번째 [뛰기]는 에러 |
+| "이 정류장으로 뛰기" | RPC `start_run` → trip_results(run_started_at=now(), search_id) | 검색당 한 번만(UNIQUE). 같은 추천으로 다시 보내면 성공을 그대로 돌려주고(멱등), 같은 검색의 다른 추천으로 뛰려 하면 거부 |
 | 정류장 도착 | RPC `mark_arrived` → trip_results.arrived_at, arrival_source='manual' | 화면 흐름: [이 정류장으로 뛰기] → 화면 전체 [도착!] → [탔어요]/[놓쳤어요] |
 | "탔어요" | RPC `report_result` → trip_results.boarded, reported_at | 보고는 한 번만(reported_at이 NULL일 때만) |
 
@@ -311,6 +342,23 @@ where r.is_recommended
   - 안내문 파싱의 한계: 표본 5개뿐이다. 문구가 바뀌면 개수가 틀릴 수 있다 → 구현 때 `spike/out/s6/walk_0.json`(2개)·`walk_1.json`(1개)으로 파서 테스트를 만든다
   - 카카오는 횡단보도 step 시간에 약 30~35초를 이미 더해 두는 것으로 보인다(S6, 추정). 러닝 시간은 `거리 × 페이스`로 계산하고 카카오 time은 쓰지 않으므로 이중 계산은 없다
 
+### 시나리오 5 (v3): 관리자가 관리자 페이지에서 지난주 KPI를 본다
+| 단계 | 사용하는 테이블·함수 | 점검 결과 |
+|---|---|---|
+| 관리자 지정 | 개발자가 SQL Editor에서 `insert into admins (user_id) values (…)` | 클라이언트에는 admins 쓰기 정책이 없어 스스로 관리자가 될 수 없다 |
+| 관리자 페이지 접근 | 화면은 RPC `is_admin()`으로 메뉴를 보여줄지 정한다 | 화면 숨김은 편의일 뿐이다. 실제 보호는 아래 RPC의 서버 검사다 |
+| KPI 조회 | RPC `admin_kpi(p_from, p_to)` (security definer, 첫 줄에서 `is_admin()` 검사) | 탑승 성공률, 보고율, ETA 오차, 판단 모드·페이스 출처·횡단보도 개수별 성공률, 기능별 검색 수, 재방문율, 가입 수단별 사용자 수를 JSON 하나로 돌려준다. 시나리오 3의 SQL을 함수로 옮긴 것이다 |
+| 일반 사용자가 호출 | 같은 RPC | `admin only` 에러(42501) |
+
+### 시나리오 6 (v3): 사용자가 [추천]을 두 번 빠르게 누르거나 네트워크가 재시도한다
+| 단계 | 처리 | 결과 |
+|---|---|---|
+| 버튼을 누름 | 클라이언트가 그 동작에 요청 키(`crypto.randomUUID()`)를 하나 만들고, 응답이 올 때까지 버튼을 비활성화한다. 재시도할 때도 같은 키를 쓴다 | 화면 단계에서 대부분 막힌다 |
+| 같은 키가 서버에 두 번 도착 | Edge Function이 **외부 API를 부르기 전에** `searches`에 (user_id, client_request_id)로 먼저 insert한다. 두 번째 요청은 UNIQUE 위반 → 기존 검색과 그 추천을 그대로 돌려준다(아직 처리 중이면 "처리 중"을 돌려주고 클라이언트가 잠시 뒤 다시 조회) | 카카오·경기도 API 호출은 한 번만 일어난다 |
+| 같은 검색·같은 판단 모드로 추천이 두 번 저장되려 함 | `recommendations` UNIQUE(search_id, judge_mode) | 두 번째 insert는 거부되고 기존 행을 쓴다 |
+| [뛰기]·[도착!]·[탔어요]·검색 숨기기를 두 번 보냄 | 멱등 RPC: 이미 같은 상태면 성공을 그대로 돌려준다. 다른 값으로 바꾸려는 요청(예: 탔어요 뒤 놓쳤어요, 같은 검색의 다른 추천으로 뛰기)만 거부한다 | 사용자는 에러를 보지 않는다 |
+| 페이스·프로필 저장을 두 번 보냄 | `pace_profiles`는 user_id가 PK라 upsert로 저장한다. profiles는 update | 같은 값이 두 번 저장되어도 결과가 같다(원래 멱등) |
+
 ---
 
 ## 5. RLS 정책
@@ -329,6 +377,7 @@ where r.is_recommended
 | recommendations | 본인 | — (Edge Function이 service_role로 생성) | — | — | 클라이언트가 예측값을 위조하지 못하게 생성 권한을 주지 않는다 |
 | trip_results | 본인 추천에 속한 행 | — (RPC `start_run`) | — (RPC `mark_arrived`, `report_result`) | — | 시각은 서버 `now()`로 넣는다. RPC는 security definer이고 내부에서 `auth.uid()`로 소유자를 검사한다. 보고한 뒤에는 바꿀 수 없다 |
 | searches | 본인 + `hidden_at is null` | — (Edge Function이 service_role로 생성) | — (RPC `hide_search`) | — | "최근 검색 삭제"는 숨김 처리다. 행을 지우면 KPI가 사라지기 때문. 출발지 좌표는 저장하지 않는다 |
+| admins | — | — | — | — | 클라이언트 정책 없음. 관리자 지정·해제는 SQL Editor(postgres)에서만. 확인은 RPC `is_admin()`, KPI는 RPC `admin_kpi()`(둘 다 security definer) |
 
 참고: RLS 정책은 기본이 permissive(OR 결합)다. `not is_anon` 조건은 같은 정책 안에 AND로 넣는다.
 
@@ -349,6 +398,10 @@ where r.is_recommended
 | 9 | ~~crosswalks PK~~ | v2에서 crosswalks 테이블 삭제로 무효 |
 | 10 | 카카오 이메일 | **필수 동의**(S1 결과). `auth.users`에만 저장. `profiles.nickname`은 연결 직후 클라이언트가 `identity_data.name`으로 채운다 |
 | 11 | 횡단보도 판정 | **카카오 도보 안내문 파싱**. crosswalks·recommendation_crosswalks 테이블 없음 |
+| 13 | 로그인 수단 (v3) | 익명 + 카카오 + **구글 + 이메일 회원가입(이메일·비밀번호)**. 익명 상태에서 가입하면 기록이 이어진다. 같은 이메일의 OAuth 계정은 자동으로 한 사용자가 된다 |
+| 14 | 관리자 페이지 (v3) | **KPI 대시보드**만. 권한은 `admins` 테이블, 데이터는 RPC `admin_kpi` |
+| 16 | 이메일 인증 (v3) | **끈다.** 남의 이메일로 가입 가능, 비밀번호 찾기 불가를 발표 자료에 한계로 적는다(3.6). 로그인·회원가입 화면은 소셜 버튼 → "또는" → 이메일 입력 순서로 한 화면에 둔다 |
+| 15 | 중복 요청 방지 (v3) | [길찾기]·[추천]과 모든 저장 버튼. 클라이언트 버튼 비활성화 + 요청 키(`client_request_id`) + DB UNIQUE + 멱등 RPC |
 | 12 | 마이그레이션 범위·방식 (2026-11-09) | PostGIS 안 씀, 값 목록은 text + CHECK, `saved_routes`·`recommendation_crosswalks` 제외, `bus_stops` 유지, `npx supabase db push`로 원격 반영, git 저장소 사용 |
 
 수준별 평소 페이스(RunRepeat 성별 백분위, 5K 완주 시간 ÷ 5, 출처 https://runrepeat.com/the-us-5k-stats-page). 백분위와 수준의 대응은 근거 없이 정한 값이라 탑승 데이터로 조정한다.
@@ -366,3 +419,4 @@ where r.is_recommended
 - [완료] 카카오 `linkIdentity` → 이메일 동의 시 성공(3.2)
 - [완료, 방향 전환] 횡단보도 → 카카오 도보 안내문 파싱
 - [남음] 낮 시간대 `predictTimeSec1` 값과 `flag` 종류 확인(`node spike/s2/run.mjs` 재실행)
+- [완료, v3] S7: 익명 → 구글 연결(같은 이메일이면 `email_exists`), 구글 로그인 자동 연결, 익명 → 이메일 가입(즉시 비익명, JWT는 `refreshSession` 필요), 이메일 로그인

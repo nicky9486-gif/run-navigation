@@ -11,6 +11,7 @@
 | S3 | 경기도 정류소·도착정보 응답 필드 | **확인**(필드 목록 아래). 도착 예측값 형식은 낮에 재확인 |
 | S4 | 카카오 대중교통 도착시각·장소 ID | **확인** — 절대 시각 없음(소요시간만), 장소 ID 있음 |
 | S5 | 횡단보도 데이터 | **완료** — 받은 3개 시 파일 모두 신호시간 없음, 수원 파일은 없음 |
+| S7 (v3) | 구글 로그인·이메일 회원가입 | **통과** — 아래 S7 절. 이메일 가입 직후 `refreshSession()` 필요 |
 | S6 | 경로–횡단보도 판정 | **방향 전환** — 카카오 도보 안내문에 횡단보도가 나온다(5개 경로 중 4개). 공공데이터 매칭 대신 안내문 파싱 제안 |
 
 ---
@@ -74,6 +75,27 @@
 - 필수 동의로 바꾼 뒤 확인할 것: 카카오 동의 화면에서 이메일이 (필수)로 표시되는지 [확인 필요]
 - 로그인 버튼 분기 확정: 익명 세션이면 `linkIdentity` → `identity_already_exists`가 콜백 URL로 오면 `signInWithOAuth`로 재시도.
 - 레이트 리밋·CAPTCHA·익명 정리는 3절 조건 그대로.
+
+---
+
+## S7. 구글 로그인·이메일 회원가입 (2026-11-10)
+
+테스트 페이지: `spike/s1` (S7 버튼). 설정: Supabase Google provider 켬, Email provider의 "Confirm email" 끔(erd.md 결정 16).
+
+| # | 시나리오 | 결과 |
+|---|---|---|
+| 1 | 새 익명 사용자 → `linkIdentity({ provider: 'google' })`, 그 Gmail이 이미 카카오 계정(관리자 `f4b35676…`)의 이메일 | **거부.** 콜백 URL 쿼리·해시에 `error=invalid_request`, `error_code=email_exists`, "A user with this email address has already been registered". 익명 세션 유지. **카카오 때의 `identity_already_exists`와 다른 코드** |
+| 2 | 1 상태에서 `signInWithOAuth({ provider: 'google' })` | **기존 계정에 자동 연결.** user id `f4b35676…`, providers `[kakao, google]`, `is_admin()` = true 유지. 공식 문서의 OAuth 자동 연결과 일치 |
+| 3 | 새 익명 사용자 → `updateUser({ email })` (메일 인증 끔) | **즉시 비익명.** `getUser().is_anonymous=false`, 이메일 확인됨, identities `[email]`. **단, 현재 JWT는 `is_anonymous: true` 그대로** → `refreshSession()` 후 `false`. 카카오·구글 연결은 새 토큰이 바로 나오지만 `updateUser`는 아니다 |
+| 4 | 3 이후 `updateUser({ password })` → 로그아웃 → `signInWithPassword` | **성공.** 같은 user id `4117058a…`로 로그인 |
+
+- 구글 닉네임 키: `identity_data.name`, `full_name` (카카오는 `name`, `full_name`, `preferred_username`, `user_name`)
+- 남은 테스트 사용자: 이메일 계정 `4117058a…`(+rntest 주소), 익명 `c0b2ff29…`. 관리자 `f4b35676…`는 지우지 않는다
+
+### 앱 구현 규칙 (S7 결과)
+- 로그인 버튼: 익명 세션이면 `linkIdentity` → 콜백 URL의 `error_code`가 **`identity_already_exists` 또는 `email_exists`**이면 같은 수단의 `signInWithOAuth`로 다시 시도
+- 이메일 회원가입: `updateUser({ email, data: { nickname } })` → `updateUser({ password })` → **`refreshSession()`** → profiles.nickname 채우기
+- 이미 가입한 이메일로 회원가입을 시도하면 [확인 필요] 에러 형태(이번엔 미확인)
 
 ---
 
