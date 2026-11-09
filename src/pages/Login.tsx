@@ -1,0 +1,80 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { signInWithEmail } from '../auth/authActions'
+import { authErrorMessage } from '../auth/errors'
+import { BackHeader } from '../components/BackHeader'
+import { SocialButtons } from '../components/SocialButtons'
+import styles from '../styles/Auth.module.css'
+
+export function Login() {
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (auth.status === 'ready' && !auth.isAnonymous) return <Navigate to="/me" replace />
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const form = new FormData(event.currentTarget)
+    setPending(true)
+    setError(null)
+    auth.clearError()
+    try {
+      await signInWithEmail(String(form.get('email')).trim(), String(form.get('password')))
+      navigate('/me', { replace: true })
+    } catch (e) {
+      setError(authErrorMessage(e))
+      setPending(false)
+    }
+  }
+
+  const message = error ?? auth.error
+  const notReady = auth.status !== 'ready'
+
+  return (
+    <div className={styles.page}>
+      <BackHeader />
+      <main className={styles.main}>
+        <div className={styles.intro}>
+          <h1 className={styles.title}>Run-Navigation 로그인</h1>
+          <p className={styles.sub}>
+            계정이 없나요? <Link to="/signup">회원가입</Link>
+          </p>
+        </div>
+
+        {message && (
+          <p role="alert" className={styles.error}>
+            {message}
+          </p>
+        )}
+
+        <SocialButtons verb="로그인" disabled={notReady || pending} onError={setError} />
+
+        <div className={styles.divider} role="separator">
+          또는
+        </div>
+
+        <form className={styles.form} onSubmit={onSubmit}>
+          <label className={styles.field}>
+            이메일
+            <input className={styles.input} name="email" type="email" autoComplete="email" required placeholder="you@example.com" />
+          </label>
+          <label className={styles.field}>
+            비밀번호
+            <input className={styles.input} name="password" type="password" autoComplete="current-password" required />
+          </label>
+          <button type="submit" className={styles.primary} disabled={notReady || pending}>
+            {pending ? '로그인 중…' : '로그인'}
+          </button>
+        </form>
+
+        <p className={styles.note}>
+          로그인하면 지금까지의 기록이 이어지고 내 페이스로 더 정확하게 추천받아요. 같은 이메일이면 카카오·구글 어느 쪽으로 들어와도 같은 계정이에요.
+        </p>
+      </main>
+    </div>
+  )
+}
