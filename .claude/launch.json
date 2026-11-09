@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "spike-s1",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["spike/s1/serve.mjs"],
+      "port": 5500
+    }
+  ]
+}

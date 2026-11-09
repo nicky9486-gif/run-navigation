@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S1 익명 로그인 · 카카오 연결 테스트</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; line-height: 1.5; background: #fff; color: #111; }
+    main { max-width: 900px; margin: 0 auto; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    button { padding: 8px 12px; font-size: 14px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>S1: 익명 로그인 → 카카오 linkIdentity</h1>
+    <p>스파이크용 일회성 페이지. 토큰 원문은 표시하지 않고 JWT 클레임만 보여준다.</p>
+  </header>
+
+  <section aria-labelledby="actions-title">
+    <h2 id="actions-title">동작</h2>
+    <div class="buttons">
+      <button type="button" id="btn-anon">1. 익명 로그인</button>
+      <button type="button" id="btn-link-oauth">2. 카카오 연결 (OAuth 기본 linkIdentity)</button>
+      <button type="button" id="btn-signin-oauth">카카오 로그인 (OAuth 기본 signInWithOAuth)</button>
+      <button type="button" id="btn-link">카카오 연결 (OIDC → linkIdentity)</button>
+      <button type="button" id="btn-refresh">3. 세션 새로고침</button>
+      <button type="button" id="btn-oauth">카카오 로그인 (OIDC → signInWithIdToken)</button>
+      <button type="button" id="btn-signout">로그아웃</button>
+      <button type="button" id="btn-state">상태 다시 읽기</button>
+      <button type="button" id="btn-clear">로그 지우기</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="state-title">
+    <h2 id="state-title">현재 상태</h2>
+    <pre id="state">불러오는 중…</pre>
+  </section>
+
+  <section aria-labelledby="log-title">
+    <h2 id="log-title">로그 (리다이렉트 후에도 유지)</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js"></script>
+<script>
+  const LOG_KEY = 's1-log';
+  const $ = (id) => document.getElementById(id);
+
+  function readLog() {
+    try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; }
+  }
+  function renderLog() {
+    $('log').textContent = readLog().map((e) => `${e.t}  ${e.type}\n${JSON.stringify(e.data, null, 2)}`).join('\n\n');
+  }
+  function log(type, data) {
+    const arr = readLog();
+    arr.push({ t: new Date().toISOString(), type, data });
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(arr)); } catch {}
+    renderLog();
+  }
+  function errInfo(error) {
+    if (!error) return null;
+    return { name: error.name, status: error.status, code: error.code, message: error.message };
+  }
+  function decodeJwt(token) {
+    const p = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = p + '='.repeat((4 - (p.length % 4)) % 4);
+    const json = decodeURIComponent(Array.from(atob(padded), (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+    return JSON.parse(json);
+  }
+
+  // 리다이렉트로 돌아왔을 때 URL에 붙은 에러를 클라이언트가 URL을 정리하기 전에 기록한다.
+  (function captureRedirect() {
+    const q = new URLSearchParams(location.search);
+    const h = new URLSearchParams(location.hash.slice(1));
+    const keys = ['error', 'error_code', 'error_description'];
+    const found = {};
+    for (const k of keys) {
+      if (q.has(k)) found['query.' + k] = q.get(k);
+      if (h.has(k)) found['hash.' + k] = h.get(k);
+    }
+    const hasCode = q.has('code');
+    if (Object.keys(found).length || hasCode) {
+      log('redirect_returned', { ...found, has_code_param: hasCode });
+    }
+  })();
+
+  renderLog();
+
+  const sb = supabase.createClient(window.S1_CONFIG.url, window.S1_CONFIG.key, {
+    auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
+  });
+
+  sb.auth.onAuthStateChange((event, session) => {
+    // 콜백 안에서는 supabase 호출을 await 하지 않는다(문서 권고).
+    log('auth_event', {
+      event,
+      user_id: session?.user?.id ?? null,
+      user_is_anonymous: session?.user?.is_anonymous ?? null,
+      jwt_is_anonymous: session ? decodeJwt(session.access_token).is_anonymous : null,
+    });
+    setTimeout(showState, 0);
+  });
+
+  async function showState() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { $('state').textContent = '세션 없음'; return; }
+    const claims = decodeJwt(session.access_token);
+    const { data: userData, error } = await sb.auth.getUser();
+    const user = userData?.user;
+    $('state').textContent = JSON.stringify({
+      jwt_claims: {
+        sub: claims.sub, role: claims.role, is_anonymous: claims.is_anonymous,
+        amr: claims.amr, iat: claims.iat, exp: claims.exp,
+        exp_minutes_from_iat: Math.round((claims.exp - claims.iat) / 60),
+      },
+      getUser: user ? {
+        id: user.id,
+        is_anonymous: user.is_anonymous,
+        identities: (user.identities || []).map((i) => ({ provider: i.provider, created_at: i.created_at })),
+        user_metadata: user.user_metadata,
+        app_metadata: user.app_metadata,
+      } : null,
+      getUser_error: errInfo(error),
+    }, null, 2);
+  }
+
+  $('btn-anon').onclick = async () => {
+    const { data, error } = await sb.auth.signInAnonymously();
+    log('signInAnonymously', { user_id: data?.user?.id ?? null, is_anonymous: data?.user?.is_anonymous ?? null, error: errInfo(error) });
+    showState();
+  };
+  $('btn-link-oauth').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('oauth_linkIdentity_start', { user_id_before: session?.user?.id ?? null });
+    const { data, error } = await sb.auth.linkIdentity({ provider: 'kakao', options: { redirectTo: location.origin } });
+    log('oauth_linkIdentity_result', { has_url: Boolean(data?.url), error: errInfo(error) });
+  };
+  $('btn-signin-oauth').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('oauth_signIn_start', { user_id_before: session?.user?.id ?? null });
+    const { data, error } = await sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: location.origin } });
+    log('oauth_signIn_result', { has_url: Boolean(data?.url), error: errInfo(error) });
+  };
+  $('btn-link').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('kakao_link_start', { user_id_before: session?.user?.id ?? null });
+    location.href = '/kakao/start?mode=link';
+  };
+  $('btn-oauth').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('kakao_signin_start', { user_id_before: session?.user?.id ?? null });
+    location.href = '/kakao/start?mode=signin';
+  };
+
+  // 카카오 OIDC 콜백에서 돌아온 경우: 서버가 넣어 둔 ID 토큰으로 연결 또는 로그인
+  async function consumeKakaoTokens() {
+    let raw = null;
+    try { raw = sessionStorage.getItem('kakao_tokens'); sessionStorage.removeItem('kakao_tokens'); } catch {}
+    if (!raw) return;
+    const { mode, id_token, access_token, scope } = JSON.parse(raw);
+    const c = decodeJwt(id_token);
+    log('kakao_id_token', { mode, scope, iss: c.iss, aud_matches_rest_key_length: String(c.aud).length, sub: c.sub, nickname: c.nickname, has_email: 'email' in c, has_nonce: 'nonce' in c });
+    const { data: { session } } = await sb.auth.getSession();
+    const before = session?.user?.id ?? null;
+    let data, error;
+    if (mode === 'link') {
+      ({ data, error } = await sb.auth.linkIdentity({ provider: 'kakao', token: id_token, access_token }));
+    } else {
+      ({ data, error } = await sb.auth.signInWithIdToken({ provider: 'kakao', token: id_token, access_token }));
+    }
+    const s = data?.session;
+    log(mode === 'link' ? 'linkIdentity(idToken)_result' : 'signInWithIdToken_result', {
+      user_id_before: before,
+      user_id_after: data?.user?.id ?? null,
+      same_user: before && data?.user?.id ? before === data.user.id : null,
+      user_is_anonymous: data?.user?.is_anonymous ?? null,
+      new_jwt_is_anonymous: s ? decodeJwt(s.access_token).is_anonymous : null,
+      identities: (data?.user?.identities || []).map((i) => i.provider),
+      error: errInfo(error),
+    });
+    showState();
+  }
+  consumeKakaoTokens();
+  $('btn-refresh').onclick = async () => {
+    const { data, error } = await sb.auth.refreshSession();
+    log('refreshSession', {
+      user_id: data?.user?.id ?? null,
+      jwt_is_anonymous: data?.session ? decodeJwt(data.session.access_token).is_anonymous : null,
+      error: errInfo(error),
+    });
+    showState();
+  };
+  $('btn-signout').onclick = async () => {
+    const { error } = await sb.auth.signOut();
+    log('signOut', { error: errInfo(error) });
+    showState();
+  };
+  $('btn-state').onclick = showState;
+  $('btn-clear').onclick = () => { try { localStorage.removeItem(LOG_KEY); } catch {} renderLog(); };
+
+  showState();
+</script>
+</body>
+</html>
