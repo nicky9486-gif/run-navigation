@@ -25,6 +25,8 @@
       <button type="button" id="btn-anon">1. 익명 로그인</button>
       <button type="button" id="btn-link-oauth">2. 카카오 연결 (OAuth 기본 linkIdentity)</button>
       <button type="button" id="btn-signin-oauth">카카오 로그인 (OAuth 기본 signInWithOAuth)</button>
+      <button type="button" id="btn-link-google">S7 구글 연결 (linkIdentity)</button>
+      <button type="button" id="btn-signin-google">S7 구글 로그인 (signInWithOAuth)</button>
       <button type="button" id="btn-link">카카오 연결 (OIDC → linkIdentity)</button>
       <button type="button" id="btn-refresh">3. 세션 새로고침</button>
       <button type="button" id="btn-oauth">카카오 로그인 (OIDC → signInWithIdToken)</button>
@@ -32,6 +34,17 @@
       <button type="button" id="btn-state">상태 다시 읽기</button>
       <button type="button" id="btn-clear">로그 지우기</button>
     </div>
+  </section>
+
+  <section aria-labelledby="email-title">
+    <h2 id="email-title">S7 이메일</h2>
+    <form class="buttons" onsubmit="return false">
+      <label>이메일 <input id="email" type="email" autocomplete="off"></label>
+      <label>비밀번호 <input id="pw" type="password" autocomplete="new-password"></label>
+      <button type="button" id="btn-email-convert">익명 → 이메일 (updateUser email)</button>
+      <button type="button" id="btn-set-pw">비밀번호 설정 (updateUser password)</button>
+      <button type="button" id="btn-email-signin">이메일 로그인 (signInWithPassword)</button>
+    </form>
   </section>
 
   <section aria-labelledby="state-title">
@@ -122,7 +135,13 @@
       getUser: user ? {
         id: user.id,
         is_anonymous: user.is_anonymous,
-        identities: (user.identities || []).map((i) => ({ provider: i.provider, created_at: i.created_at })),
+        email_present: Boolean(user.email),
+        email_confirmed: Boolean(user.email_confirmed_at),
+        new_email_pending: Boolean(user.new_email),
+        identities: (user.identities || []).map((i) => ({
+          provider: i.provider, created_at: i.created_at,
+          name_keys: Object.keys(i.identity_data || {}).filter((k) => /name|nick/i.test(k)),
+        })),
         user_metadata: user.user_metadata,
         app_metadata: user.app_metadata,
       } : null,
@@ -146,6 +165,36 @@
     log('oauth_signIn_start', { user_id_before: session?.user?.id ?? null });
     const { data, error } = await sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: location.origin } });
     log('oauth_signIn_result', { has_url: Boolean(data?.url), error: errInfo(error) });
+  };
+  $('btn-link-google').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('google_linkIdentity_start', { user_id_before: session?.user?.id ?? null });
+    const { data, error } = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: location.origin } });
+    log('google_linkIdentity_result', { has_url: Boolean(data?.url), error: errInfo(error) });
+  };
+  $('btn-signin-google').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    log('google_signIn_start', { user_id_before: session?.user?.id ?? null });
+    const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+    log('google_signIn_result', { has_url: Boolean(data?.url), error: errInfo(error) });
+  };
+  // 비밀번호는 로그에 남기지 않는다
+  $('btn-email-convert').onclick = async () => {
+    const { data, error } = await sb.auth.updateUser({ email: $('email').value }, { emailRedirectTo: location.origin });
+    log('email_convert(updateUser email)', { user_id: data?.user?.id ?? null, is_anonymous: data?.user?.is_anonymous ?? null, new_email_pending: Boolean(data?.user?.new_email), error: errInfo(error) });
+    showState();
+  };
+  $('btn-set-pw').onclick = async () => {
+    const { data, error } = await sb.auth.updateUser({ password: $('pw').value });
+    log('set_password(updateUser password)', { user_id: data?.user?.id ?? null, is_anonymous: data?.user?.is_anonymous ?? null, error: errInfo(error) });
+    showState();
+  };
+  $('btn-email-signin').onclick = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    const before = session?.user?.id ?? null;
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pw').value });
+    log('email_signIn', { user_id_before: before, user_id_after: data?.user?.id ?? null, is_anonymous: data?.user?.is_anonymous ?? null, error: errInfo(error) });
+    showState();
   };
   $('btn-link').onclick = async () => {
     const { data: { session } } = await sb.auth.getSession();
