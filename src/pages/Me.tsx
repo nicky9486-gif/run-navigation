@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { isAdmin } from '../admin/kpi'
 import { useAuth } from '../auth/AuthContext'
 import { signOut } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
@@ -56,6 +57,25 @@ function AppliedPace({ userId, canEdit }: { userId: string; canEdit: boolean }) 
 }
 
 const PROVIDER_LABEL: Record<string, string> = { kakao: '카카오', google: '구글', email: '이메일' }
+
+/** 관리자에게만 대시보드 링크를 보여준다 (실제 보호는 서버의 admin_kpi 검사) */
+function AdminLink() {
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => {
+    let active = true
+    isAdmin()
+      .then((ok) => active && setAdmin(ok))
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+  return admin ? (
+    <div className={styles.links}>
+      <Link to="/admin">관리자 · KPI 대시보드</Link>
+    </div>
+  ) : null
+}
 
 export function Me() {
   const auth = useAuth()
@@ -146,6 +166,7 @@ export function Me() {
               로그인 수단: {providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ') || '없음'}
             </p>
             <AppliedPace userId={auth.user!.id} canEdit />
+            <AdminLink />
             <button type="button" className={styles.secondary} disabled={pending} onClick={onSignOut}>
               {pending ? '로그아웃 중…' : '로그아웃'}
             </button>

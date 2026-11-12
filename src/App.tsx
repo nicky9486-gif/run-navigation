@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { Admin } from './pages/Admin'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Me } from './pages/Me'
@@ -23,6 +24,7 @@ export function App() {
       <Route path="/run-eta" element={<RouteWalk tab="run" />} />
       <Route path="/run/:id" element={<Running />} />
       <Route path="/result/:id" element={<Result />} />
+      <Route path="/admin" element={<Admin />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
