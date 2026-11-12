@@ -1,0 +1,204 @@
+{
+  "response": {
+    "comMsgHeader": "",
+    "msgHeader": {
+      "queryTime": "2026-11-06 01:55:57.557",
+      "resultCode": 0,
+      "resultMessage": "정상적으로 처리되었습니다."
+    },
+    "msgBody": {
+      "busStationAroundList": [
+        {
+          "centerYn": "N",
+          "mobileNo": " 04237",
+          "regionName": "수원",
+          "stationId": 203000066,
+          "stationName": "아주대.아주대학교병원",
+          "x": 127.0439167,
+          "y": 37.2787,
+          "distance": 12
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03126",
+          "regionName": "수원",
+          "stationId": 202000005,
+          "stationName": "아주대.아주대학교병원",
+          "x": 127.0437,
+          "y": 37.2786,
+          "distance": 17
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 00000",
+          "regionName": "수원",
+          "stationId": 203509700,
+          "stationName": "도병원약국(마을)",
+          "x": 127.0459667,
+          "y": 37.2785,
+          "distance": 186
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 00000",
+          "regionName": "수원",
+          "stationId": 203509760,
+          "stationName": "아주대학교병원",
+          "x": 127.0467167,
+          "y": 37.2787167,
+          "distance": 252
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03125",
+          "regionName": "수원",
+          "stationId": 202000061,
+          "stationName": "창현고교.아주대학교.유신고교",
+          "x": 127.04215,
+          "y": 37.2805333,
+          "distance": 264
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 04039",
+          "regionName": "수원",
+          "stationId": 203000171,
+          "stationName": "아주대병원",
+          "x": 127.0468667,
+          "y": 37.2783333,
+          "distance": 266
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03124",
+          "regionName": "수원",
+          "stationId": 202000039,
+          "stationName": "창현고교.아주대학교.유신고교",
+          "x": 127.0421167,
+          "y": 37.2808333,
+          "distance": 293
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 04238",
+          "regionName": "수원",
+          "stationId": 203000067,
+          "stationName": "아주대학교입구",
+          "x": 127.0440833,
+          "y": 37.2759333,
+          "distance": 297
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 04041",
+          "regionName": "수원",
+          "stationId": 203000170,
+          "stationName": "아주대병원",
+          "x": 127.0471333,
+          "y": 37.2779333,
+          "distance": 298
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03129",
+          "regionName": "수원",
+          "stationId": 202000004,
+          "stationName": "아주대학교입구",
+          "x": 127.0438667,
+          "y": 37.27585,
+          "distance": 305
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 00000",
+          "regionName": "수원",
+          "stationId": 203509750,
+          "stationName": "아주대학교도서관",
+          "x": 127.04345,
+          "y": 37.2814833,
+          "distance": 323
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 00000",
+          "regionName": "수원",
+          "stationId": 203509720,
+          "stationName": "아주대학교도서관",
+          "x": 127.0436167,
+          "y": 37.2817167,
+          "distance": 347
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 00000",
+          "regionName": "수원",
+          "stationId": 203509710,
+          "stationName": "아주대학교병원",
+          "x": 127.0482,
+          "y": 37.2787667,
+          "distance": 384
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03186",
+          "regionName": "수원",
+          "stationId": 202000121,
+          "stationName": "아주대시외버스",
+          "x": 127.04245,
+          "y": 37.2753333,
+          "distance": 384
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03132",
+          "regionName": "수원",
+          "stationId": 202000073,
+          "stationName": "아주대입구.우리은행",
+          "x": 127.0413167,
+          "y": 37.2757667,
+          "distance": 392
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 04208",
+          "regionName": "수원",
+          "stationId": 203000258,
+          "stationName": "구매탄시장입구.현대힐스테이트아파트",
+          "x": 127.04115,
+          "y": 37.2754167,
+          "distance": 432
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03141",
+          "regionName": "수원",
+          "stationId": 202000046,
+          "stationName": "우만동선경아파트",
+          "x": 127.03985,
+          "y": 37.2762167,
+          "distance": 444
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 03185",
+          "regionName": "수원",
+          "stationId": 202000118,
+          "stationName": "동수원공항버스정류장",
+          "x": 127.0390167,
+          "y": 37.2766,
+          "distance": 485
+        },
+        {
+          "centerYn": "N",
+          "mobileNo": " 04295",
+          "regionName": "수원",
+          "stationId": 203000411,
+          "stationName": "아주대시외버스",
+          "x": 127.0447833,
+          "y": 37.2742667,
+          "distance": 488
+        }
+      ]
+    }
+  }
+}

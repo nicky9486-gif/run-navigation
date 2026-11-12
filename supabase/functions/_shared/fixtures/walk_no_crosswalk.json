@@ -1,0 +1,41 @@
+{
+  "route": {
+    "legs": [
+      {
+        "properties": {
+          "distance": 217,
+          "time": 193
+        },
+        "steps": [
+          {
+            "path": {
+              "points": [
+                [
+                  126.99880389,
+                  37.26614353
+                ],
+                [
+                  126.99854173,
+                  37.26664783
+                ]
+              ]
+            },
+            "properties": {
+              "distance": 217,
+              "guidance": "217m 이동",
+              "time": 193,
+              "x": 126.99880389,
+              "y": 37.26614353
+            }
+          }
+        ]
+      }
+    ],
+    "properties": {
+      "landingUrl": "https://map.kakao.com/link/by/walk/%EC%B6%9C%EB%B0%9C,37.2659,127.0/%EB%8F%84%EC%B0%A9,37.2668,126.999",
+      "totalDistance": 217,
+      "totalTime": 193
+    }
+  },
+  "status": "OK"
+}
