@@ -31,3 +31,14 @@
 
 ## 남은 개선 여지
 - 첫 번들의 대부분은 supabase-js(인증)와 React다. 앱 시작 때 익명 세션이 필요해서 지금은 나누지 않는다.
+
+## 2026-11-12 배포 주소 (https://run-navigation.vercel.app/)
+
+| 지표 | 값 |
+|---|---|
+| Performance / Accessibility / Best Practices / SEO | 99 / 100 / 100 / 100 |
+| FCP · LCP | 1.6 s · 1.6 s |
+| TBT · CLS | 10 ms · 0.019 |
+| Time to Interactive | 3.0 s |
+
+같은 Lighthouse 모바일 설정. 이때는 카카오 JS 도메인에 배포 주소를 등록하기 전이라 지도 SDK가 거부되어 지도 타일이 측정에 들어가지 않았다. 등록 후 다시 잰다.

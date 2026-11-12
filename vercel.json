@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "rewrites": [{ "source": "/((?!assets/|brand/|favicon\\.svg|robots\\.txt|llms\\.txt).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!assets/|brand/|favicon\\.svg|robots\\.txt|llms\\.txt|sitemap\\.xml).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/assets/(.*)",
