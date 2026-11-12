@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { BackHeader } from '../components/BackHeader'
+import { KakaoMap, type MapMarker } from '../components/KakaoMap'
 import { RecommendationCard } from '../components/RecommendationCard'
+import { RouteTabs } from '../components/RouteTabs'
 import { formatClock, minutesBetween } from '../lib/format'
+import { readRoute } from '../lib/routeParams'
 import { RecommendError, requestRecommendation, startRun, type JudgeMode, type RecommendResult } from '../recommend/api'
 import auth from '../styles/Auth.module.css'
 import styles from '../styles/Transit.module.css'
@@ -20,20 +23,12 @@ const REASON_TEXT = {
   no_live_arrivals: '지금 운행 중인 버스 정보가 없어요. 운행이 끝난 시간일 수 있어요.',
 }
 
-function readParams(p: URLSearchParams) {
-  const num = (k: string) => Number(p.get(k))
-  const k = p.get('k')
-  const o = { lat: num('olat'), lng: num('olng') }
-  const d = { lat: num('dlat'), lng: num('dlng'), name: p.get('dname') ?? '', placeId: p.get('dpid') ?? undefined }
-  if (!k || !o.lat || !o.lng || !d.lat || !d.lng || !d.name) return null
-  return { k, origin: o, dest: d, originName: p.get('oname') ?? '출발지' }
-}
-
 export function Transit() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { status: authStatus, isAnonymous } = useAuth()
-  const input = readParams(params)
+  const route = readRoute(params)
+  const input = route && { k: route.k, origin: route.origin, dest: route.dest, originName: route.origin.name }
   const [mode, setMode] = useState<JudgeMode>('normal')
   const [outcomes, setOutcomes] = useState<Partial<Record<JudgeMode, Outcome>>>({})
   const [retry, setRetry] = useState(0)
@@ -107,6 +102,12 @@ export function Transit() {
 
   const baseline = Object.values(outcomes).find((o) => o?.status === 'ready' && o.result.recommendation?.baseline_arrival_at)
   const baselineAt = baseline?.status === 'ready' ? baseline.result.recommendation?.baseline_arrival_at : null
+  const stop = current?.status === 'ready' ? current.result.recommendation?.bus_stops : null
+  const markers: MapMarker[] = [
+    { lat: input.origin.lat, lng: input.origin.lng, title: input.originName },
+    ...(stop?.lat && stop.lng ? [{ lat: stop.lat, lng: stop.lng, title: stop.name }] : []),
+    { lat: input.dest.lat, lng: input.dest.lng, title: input.dest.name },
+  ]
 
   return (
     <div className={auth.page}>
@@ -115,6 +116,8 @@ export function Transit() {
         <h1 className={auth.title}>
           {input.originName} → {input.dest.name}
         </h1>
+        <RouteTabs current="transit" query={params.toString()} />
+        <KakaoMap label={`출발지, ${stop ? `추천 정류장 ${stop.name}, ` : ''}도착지 위치`} markers={markers} />
 
         {baselineAt && (
           <section className={styles.baseline} aria-labelledby="base-title">

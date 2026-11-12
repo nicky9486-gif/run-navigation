@@ -57,7 +57,21 @@ export function parseTransit(body: unknown): TransitSummary {
 
 export interface WalkSummary {
   distanceM: number
+  /** 카카오가 계산한 도보 시간(초, 횡단보도 대기 일부 포함 추정, S6) */
+  timeSec: number
   crosswalkCount: number
+  /** 지도에 그릴 경로 [경도, 위도]. 점이 많으면 고르게 줄인다 */
+  path: Point[]
+}
+
+const MAX_PATH_POINTS = 200
+
+/** 경로 점을 처음·끝을 지키며 최대 max개로 고르게 줄이고 소수 6자리(약 10cm)로 반올림 */
+export function thinPath(points: Point[], max = MAX_PATH_POINTS): Point[] {
+  const round = ([x, y]: Point): Point => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6]
+  if (points.length <= max) return points.map(round)
+  const step = (points.length - 1) / (max - 1)
+  return Array.from({ length: max }, (_, i) => round(points[Math.round(i * step)]))
 }
 
 /** 안내문 한 줄의 횡단보도 개수: "2개의 횡단보도 이용" → 2, "횡단보도 이용" → 1 (스파이크 S6) */
@@ -68,9 +82,18 @@ export function crosswalksIn(guidance: string): number {
 }
 
 export function parseWalk(body: unknown): WalkSummary | null {
-  const route = (body as { route?: { properties?: { totalDistance?: number }; legs?: { steps?: KakaoStep[] }[] } })?.route
+  const b = body as { status?: string; route?: { properties?: { totalDistance?: number; totalTime?: number }; legs?: { steps?: KakaoStep[] }[] } }
+  // 너무 먼 경로(TOO_FAR_AWAY) 등은 상태가 OK가 아니거나 거리가 0으로 온다
+  if (b?.status !== undefined && b.status !== 'OK') return null
+  const route = b?.route
   const distanceM = route?.properties?.totalDistance
-  if (typeof distanceM !== 'number') return null
-  const guidances = (route?.legs ?? []).flatMap((leg) => leg.steps ?? []).map((s) => s.properties?.guidance ?? '')
-  return { distanceM, crosswalkCount: guidances.reduce((sum, g) => sum + crosswalksIn(g), 0) }
+  if (typeof distanceM !== 'number' || distanceM <= 0) return null
+  const steps = (route?.legs ?? []).flatMap((leg) => leg.steps ?? [])
+  const guidances = steps.map((s) => s.properties?.guidance ?? '')
+  return {
+    distanceM,
+    timeSec: route?.properties?.totalTime ?? 0,
+    crosswalkCount: guidances.reduce((sum, g) => sum + crosswalksIn(g), 0),
+    path: thinPath(steps.flatMap((s) => s.path?.points ?? [])),
+  }
 }

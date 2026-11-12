@@ -21,7 +21,7 @@ export interface Recommendation {
   baseline_arrival_at: string | null
   recommended_arrival_at: string | null
   is_recommended: boolean
-  bus_stops: { name: string } | null
+  bus_stops: { name: string; lat?: number; lng?: number } | null
 }
 
 export interface TripResult {
@@ -70,7 +70,7 @@ export async function requestRecommendation(input: RecommendInput): Promise<Reco
   return data
 }
 
-const SELECT = '*, bus_stops(name)'
+const SELECT = '*, bus_stops(name, lat, lng)'
 
 export async function loadRun(recommendationId: string): Promise<{ recommendation: Recommendation; trip: TripResult | null }> {
   const [rec, trip] = await Promise.all([

@@ -5,6 +5,7 @@ import { Me } from './pages/Me'
 import { NotFound } from './pages/NotFound'
 import { Pace } from './pages/Pace'
 import { Result } from './pages/Result'
+import { RouteWalk } from './pages/RouteWalk'
 import { Running } from './pages/Running'
 import { Signup } from './pages/Signup'
 import { Transit } from './pages/Transit'
@@ -18,6 +19,8 @@ export function App() {
       <Route path="/me" element={<Me />} />
       <Route path="/pace" element={<Pace />} />
       <Route path="/transit" element={<Transit />} />
+      <Route path="/walk" element={<RouteWalk tab="walk" />} />
+      <Route path="/run-eta" element={<RouteWalk tab="run" />} />
       <Route path="/run/:id" element={<Running />} />
       <Route path="/result/:id" element={<Result />} />
       <Route path="*" element={<NotFound />} />

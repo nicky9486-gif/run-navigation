@@ -8,7 +8,7 @@ import walkOne from './fixtures/walk_one_crosswalk.json'
 import walkTwo from './fixtures/walk_two_crosswalks.json'
 import { listFrom, matchStation, parseArrivals, parseStations, type RouteStation } from './gyeonggi.ts'
 import { judge } from './judge.ts'
-import { crosswalksIn, parseTransit, parseWalk } from './kakao.ts'
+import { crosswalksIn, parseTransit, parseWalk, thinPath } from './kakao.ts'
 
 describe('카카오 대중교통 해석 (아주대 → 수원역, 스파이크 S2 응답)', () => {
   const t = parseTransit(transitFixture)
@@ -38,10 +38,22 @@ describe('횡단보도 파싱 (스파이크 S6 응답)', () => {
     expect(crosswalksIn('105m 이동')).toBe(0)
   })
   it('도보 경로 전체', () => {
-    expect(parseWalk(walkTwo)).toEqual({ distanceM: 523, crosswalkCount: 2 })
-    expect(parseWalk(walkOne)).toEqual({ distanceM: 454, crosswalkCount: 1 })
-    expect(parseWalk(walkNone)).toEqual({ distanceM: 217, crosswalkCount: 0 })
+    expect(parseWalk(walkTwo)).toMatchObject({ distanceM: 523, timeSec: 471, crosswalkCount: 2 })
+    expect(parseWalk(walkOne)).toMatchObject({ distanceM: 454, timeSec: 445, crosswalkCount: 1 })
+    expect(parseWalk(walkNone)).toMatchObject({ distanceM: 217, crosswalkCount: 0 })
     expect(parseWalk({ status: 'ROUTE_RESULT_NOT_FOUND' })).toBeNull()
+    expect(parseWalk({ status: 'TOO_FAR_AWAY', route: { properties: { totalDistance: 0 } } })).toBeNull()
+    expect(parseWalk({ status: 'OK', route: { properties: { totalDistance: 0 } } })).toBeNull()
+  })
+  it('지도용 경로: 출발점부터 시작하고 점 개수 제한', () => {
+    const w = parseWalk(walkOne)!
+    expect(w.path[0]).toEqual([127.031445, 37.261497])
+    expect(w.path.length).toBeGreaterThan(3)
+    const many = Array.from({ length: 1000 }, (_, i) => [127 + i / 1e4, 37] as [number, number])
+    const thin = thinPath(many, 200)
+    expect(thin).toHaveLength(200)
+    expect(thin[0]).toEqual([127, 37])
+    expect(thin.at(-1)).toEqual([127.0999, 37])
   })
 })
 

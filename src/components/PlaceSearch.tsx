@@ -8,11 +8,12 @@ interface Props {
   onChange: (place: Place | null) => void
   near?: { lat: number; lng: number }
   placeholder?: string
+  autoFocus?: boolean
 }
 
 type Results = { query: string; places: Place[] } | { query: string; error: string }
 
-export function PlaceSearch({ label, value, onChange, near, placeholder }: Props) {
+export function PlaceSearch({ label, value, onChange, near, placeholder, autoFocus }: Props) {
   const id = useId()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Results | null>(null)
@@ -57,7 +58,17 @@ export function PlaceSearch({ label, value, onChange, near, placeholder }: Props
       <label className={styles.fieldLabel} htmlFor={id}>
         {label}
       </label>
-      <input id={id} className={styles.input} type="search" value={query} placeholder={placeholder} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+      <input
+        id={id}
+        className={styles.input}
+        type="search"
+        value={query}
+        placeholder={placeholder}
+        autoComplete="off"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- 위치를 못 얻었을 때만 출발지 입력으로 바로 옮긴다
+        autoFocus={autoFocus}
+        onChange={(e) => setQuery(e.target.value)}
+      />
       <div aria-live="polite">
         {searching && <p className={styles.muted}>검색 중…</p>}
         {current && 'error' in current && <p className={styles.errorText}>{current.error}</p>}

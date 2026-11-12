@@ -19,10 +19,27 @@ interface KakaoServices {
   Status: { OK: string; ZERO_RESULT: string; ERROR: string }
 }
 
-interface KakaoNamespace {
+export interface KakaoOverlay {
+  setMap: (map: unknown | null) => void
+}
+
+export interface KakaoLatLngBounds {
+  extend: (latlng: unknown) => void
+}
+
+export interface KakaoMapInstance {
+  setBounds: (bounds: KakaoLatLngBounds) => void
+  setCenter: (latlng: unknown) => void
+}
+
+export interface KakaoNamespace {
   maps: {
     load: (callback: () => void) => void
     LatLng: new (lat: number, lng: number) => unknown
+    LatLngBounds: new () => KakaoLatLngBounds
+    Map: new (container: HTMLElement, options: { center: unknown; level: number }) => KakaoMapInstance
+    Marker: new (options: { map: KakaoMapInstance; position: unknown; title?: string }) => KakaoOverlay
+    Polyline: new (options: { map: KakaoMapInstance; path: unknown[]; strokeWeight: number; strokeColor: string; strokeOpacity: number }) => KakaoOverlay
     services: KakaoServices
   }
 }

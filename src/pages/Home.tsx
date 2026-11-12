@@ -1,21 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { HomeMap } from '../components/HomeMap'
 import { PlaceSearch } from '../components/PlaceSearch'
+import { RecentSearches } from '../components/RecentSearches'
 import type { Place } from '../lib/kakaoMaps'
+import { currentPosition, locationErrorText } from '../lib/location'
+import { newRouteQuery } from '../lib/routeParams'
 import styles from '../styles/Home.module.css'
 import transit from '../styles/Transit.module.css'
-
-function currentPosition(): Promise<{ lat: number; lng: number }> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('unsupported'))
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      reject,
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
-    )
-  })
-}
 
 export function Home() {
   const auth = useAuth()
@@ -25,33 +18,42 @@ export function Home() {
   const [dest, setDest] = useState<Place | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 위치를 못 얻어 출발지 검색으로 바꿨을 때만 그 입력칸으로 커서를 옮긴다
+  const [focusOrigin, setFocusOrigin] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  /** 검색창이 화면 밖(최근 검색 아래)에 있어도 안내가 보이게 올린다 */
+  function showForm(message: string) {
+    setError(message)
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    formRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }
+
+  /** 대중교통 결과로 이동. 요청 키는 주소에 담아 새로고침·재시도에도 같은 키를 쓴다 (결정 15) */
+  async function go(to: Place) {
     if (pending) return
-    if (!dest) return setError('도착지를 검색해서 골라 주세요.')
-    if (!useCurrent && !origin) return setError('출발지를 검색해서 골라 주세요.')
+    setDest(to)
+    if (!useCurrent && !origin) {
+      setFocusOrigin(true)
+      return showForm('출발지를 검색해서 골라 주세요.')
+    }
     setPending(true)
     setError(null)
     try {
       const from = useCurrent ? { ...(await currentPosition()), name: '현재 위치' } : { lat: origin!.lat, lng: origin!.lng, name: origin!.name }
-      // 요청 키를 주소에 담아 새로고침·재시도에도 같은 키를 쓴다 (중복 요청 방지, 결정 15)
-      const params = new URLSearchParams({
-        k: crypto.randomUUID(),
-        olat: String(from.lat),
-        olng: String(from.lng),
-        oname: from.name,
-        dlat: String(dest.lat),
-        dlng: String(dest.lng),
-        dname: dest.name,
-        dpid: dest.id,
-      })
-      navigate(`/transit?${params}`)
-    } catch {
+      navigate(`/transit?${newRouteQuery(from, { lat: to.lat, lng: to.lng, name: to.name, placeId: to.id })}`)
+    } catch (e) {
       setUseCurrent(false)
-      setError('현재 위치를 알 수 없어요. 위치 권한을 확인하거나 출발지를 검색해 주세요.')
+      setFocusOrigin(true)
       setPending(false)
+      showForm(`${locationErrorText(e)} 출발지를 검색해서 고르면 ${to.name}(으)로 바로 길찾기를 할 수 있어요.`)
     }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!dest) return setError('도착지를 검색해서 골라 주세요.')
+    void go(dest)
   }
 
   return (
@@ -71,7 +73,7 @@ export function Home() {
         )}
       </header>
       <main className={styles.main}>
-        <form className={transit.searchForm} onSubmit={onSubmit} aria-labelledby="search-title">
+        <form ref={formRef} className={transit.searchForm} onSubmit={onSubmit} aria-labelledby="search-title">
           <h2 id="search-title" className="visually-hidden">
             길찾기
           </h2>
@@ -91,13 +93,15 @@ export function Home() {
               </div>
             </div>
           ) : (
-            <PlaceSearch label="출발" value={origin} onChange={setOrigin} placeholder="출발지 검색" />
+            <PlaceSearch label="출발" value={origin} onChange={setOrigin} placeholder="출발지 검색" autoFocus={focusOrigin} />
           )}
           <PlaceSearch label="도착" value={dest} onChange={setDest} near={origin ?? undefined} placeholder="목적지 검색 (예: 수원역)" />
           <button type="submit" className={transit.primary} disabled={pending}>
             {pending ? '위치 확인 중…' : '길찾기'}
           </button>
         </form>
+        <HomeMap />
+        <RecentSearches disabled={pending} onPick={(place) => void go(place)} />
       </main>
       <footer className={styles.footer}>로그인 없이도 길찾기와 추천을 쓸 수 있어요 (기본 페이스 적용)</footer>
     </div>

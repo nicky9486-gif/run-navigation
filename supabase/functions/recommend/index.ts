@@ -1,10 +1,11 @@
 // 러닝 환승 추천 (docs/erd.md 시나리오 1·4·6, docs/spike.md S2~S6)
 // POST { clientRequestId, origin:{lat,lng}, dest:{lat,lng,name,placeId?}, judgeMode?:'normal'|'sprint', searchId? }
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
 import { chooseBest, pickCandidates, rideFraction } from '../_shared/candidates.ts'
 import { ggArrivalItem, ggArrivals, ggRouteStations, ggStationsAround, kakaoTransit, kakaoWalk, UpstreamError } from '../_shared/clients.ts'
 import { ALGO_VERSION, MAX_CANDIDATES, SAFETY_BUFFER_SEC } from '../_shared/config.ts'
 import { listFrom, matchStation, parseArrivals, parseRouteStations, parseStations, type RouteStation } from '../_shared/gyeonggi.ts'
+import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, type RouteRequest } from '../_shared/http.ts'
 import { judge, type Judgement } from '../_shared/judge.ts'
 import { parseTransit, parseWalk, type BusLeg } from '../_shared/kakao.ts'
 import { pickDefaultPace, type DefaultPaceRow, type Gender } from '../_shared/pace.ts'
@@ -12,77 +13,30 @@ import { pickDefaultPace, type DefaultPaceRow, type Gender } from '../_shared/pa
 type Point = [number, number]
 type JudgeMode = 'normal' | 'sprint'
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // 출발지에서 버스 노선을 최대 몇 개까지 따라가 볼지 (노선마다 경유정류소 API 1회)
 const MAX_ROUTES = 2
 // 카카오 경로의 탑승 정류장을 몇 곳까지 볼지 (정류장마다 주변정류소·도착정보 API 1회씩)
 const MAX_BOARD_STATIONS = 3
+const SELECT = '*, bus_stops(name, lat, lng)'
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
-const fail = (status: number, error: string, message: string) => json(status, { error, message })
-
-interface Body {
-  clientRequestId: string
-  origin: Point
-  dest: Point
-  destName: string
-  destPlaceId: string | null
+interface Body extends RouteRequest {
   judgeMode: JudgeMode
   searchId: string | null
 }
 
-function readCoord(v: unknown): Point | null {
-  const c = v as { lat?: unknown; lng?: unknown } | null
-  const lat = Number(c?.lat)
-  const lng = Number(c?.lng)
-  // 대한민국 범위 밖이면 거부
-  if (!(lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132)) return null
-  return [lng, lat]
-}
-
 function parseBody(raw: unknown): Body | string {
-  const b = raw as Record<string, unknown> | null
-  if (!b || typeof b !== 'object') return 'body must be JSON'
-  if (typeof b.clientRequestId !== 'string' || !UUID.test(b.clientRequestId)) return 'clientRequestId must be a uuid'
-  const origin = readCoord(b.origin)
-  const dest = readCoord(b.dest)
-  if (!origin || !dest) return 'origin and dest must be {lat,lng} inside Korea'
-  const d = b.dest as Record<string, unknown>
-  const destName = typeof d.name === 'string' ? d.name.trim().slice(0, 100) : ''
-  if (!destName) return 'dest.name is required'
-  const judgeMode = b.judgeMode === 'sprint' ? 'sprint' : 'normal'
+  const base = parseRouteRequest(raw)
+  if (typeof base === 'string') return base
+  const b = raw as Record<string, unknown>
   const searchId = typeof b.searchId === 'string' && UUID.test(b.searchId) ? b.searchId : null
-  const destPlaceId = typeof d.placeId === 'string' ? d.placeId.slice(0, 40) : null
-  return { clientRequestId: b.clientRequestId, origin, dest, destName, destPlaceId, judgeMode, searchId }
+  return { ...base, judgeMode: b.judgeMode === 'sprint' ? 'sprint' : 'normal', searchId }
 }
 
-/** 요청 키로 검색 행을 먼저 만든다. 같은 키가 다시 오면 기존 행을 쓴다 (결정 15) */
-async function claimSearch(db: SupabaseClient, userId: string, body: Body): Promise<string | null> {
-  if (body.searchId) {
-    const { data } = await db.from('searches').select('id').eq('id', body.searchId).eq('user_id', userId).maybeSingle()
-    return data?.id ?? null
-  }
-  const row = {
-    user_id: userId,
-    client_request_id: body.clientRequestId,
-    mode: 'transfer',
-    dest_name: body.destName,
-    dest_lat: body.dest[1],
-    dest_lng: body.dest[0],
-    dest_place_id: body.destPlaceId,
-  }
-  const inserted = await db.from('searches').insert(row).select('id').single()
-  if (!inserted.error) return inserted.data.id
-  if (inserted.error.code !== '23505') throw inserted.error
-  const existing = await db.from('searches').select('id').eq('user_id', userId).eq('client_request_id', body.clientRequestId).single()
-  if (existing.error) throw existing.error
-  return existing.data.id
+/** 전력 토글은 기존 검색을 다시 쓰고, 새 검색은 요청 키로 선점한다 */
+async function searchFor(db: SupabaseClient, userId: string, body: Body): Promise<string | null> {
+  if (!body.searchId) return claimSearch(db, userId, body, 'transfer')
+  const { data } = await db.from('searches').select('id').eq('id', body.searchId).eq('user_id', userId).maybeSingle()
+  return data?.id ?? null
 }
 
 async function loadJudgePace(db: SupabaseClient, userId: string, mode: JudgeMode) {
@@ -161,23 +115,18 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'POST only')
 
-  const url = Deno.env.get('SUPABASE_URL')!
-  const authHeader = req.headers.get('Authorization') ?? ''
-  const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } })
-  const { data: auth } = await userClient.auth.getUser()
-  if (!auth.user) return fail(401, 'unauthorized', 'sign in (anonymous is fine) first')
-  const userId = auth.user.id
-  // 추천 행은 클라이언트가 못 만들게 되어 있어(RLS) 서버 권한으로 쓴다. user_id는 검증된 토큰에서만 가져온다
-  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  const auth = await authenticate(req)
+  if (!auth) return fail(401, 'unauthorized', 'sign in (anonymous is fine) first')
+  const { userId, db } = auth
 
   const body = parseBody(await req.json().catch(() => null))
   if (typeof body === 'string') return fail(400, 'invalid_request', body)
 
   try {
-    const searchId = await claimSearch(db, userId, body)
+    const searchId = await searchFor(db, userId, body)
     if (!searchId) return fail(404, 'search_not_found', 'searchId does not belong to this user')
 
-    const cached = await db.from('recommendations').select('*, bus_stops(name)').eq('search_id', searchId).eq('judge_mode', body.judgeMode).maybeSingle()
+    const cached = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).maybeSingle()
     if (cached.data) return json(200, { searchId, cached: true, recommendation: cached.data })
 
     const pace = await loadJudgePace(db, userId, body.judgeMode)
@@ -241,10 +190,10 @@ Deno.serve(async (req) => {
       recommended_arrival_at: new Date(best.recommendedArrivalMs).toISOString(),
       is_recommended: recommended,
     }
-    const saved = await db.from('recommendations').insert(row).select('*, bus_stops(name)').single()
+    const saved = await db.from('recommendations').insert(row).select(SELECT).single()
     if (saved.error?.code === '23505') {
       // 같은 검색·같은 모드를 동시에 계산한 요청이 먼저 저장했다 → 그 결과를 쓴다
-      const again = await db.from('recommendations').select('*, bus_stops(name)').eq('search_id', searchId).eq('judge_mode', body.judgeMode).single()
+      const again = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).single()
       return json(200, { searchId, cached: true, recommendation: again.data })
     }
     if (saved.error) throw saved.error
