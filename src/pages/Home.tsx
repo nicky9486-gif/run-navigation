@@ -59,6 +59,7 @@ export function Home() {
 
   return (
     <div className={`${styles.page} ${transit.withMap}`}>
+      <link rel="canonical" href="https://run-navigation.vercel.app/" />
       <header className={styles.header}>
         <h1 className={styles.brand}>Run-Navigation</h1>
         {auth.status === 'loading' ? (

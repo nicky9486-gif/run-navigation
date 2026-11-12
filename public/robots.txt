@@ -3,3 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /run/
 Disallow: /result/
+Sitemap: https://run-navigation.vercel.app/sitemap.xml

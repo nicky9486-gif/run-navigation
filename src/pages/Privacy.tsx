@@ -8,6 +8,8 @@ const CONTACT = 'nicky9486@gmail.com'
 export function Privacy() {
   return (
     <div className={styles.page}>
+      <title>개인정보처리방침 · Run-Navigation</title>
+      <link rel="canonical" href="https://run-navigation.vercel.app/privacy" />
       <BackHeader />
       <main className={styles.main}>
         <article className={styles.doc}>
