@@ -1,0 +1,333 @@
+/* 검색 폼 */
+.searchForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.input {
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 15px;
+  color: var(--color-text);
+}
+
+.chosen {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.linkButton {
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.muted {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.errorText {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.results {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.result {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+  text-align: left;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.results li:last-child .result {
+  border-bottom: 0;
+}
+
+.result:hover {
+  background: var(--color-surface);
+}
+
+.alert {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: 14px;
+}
+
+.primary {
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.primary:disabled {
+  background: #93c5fd;
+  cursor: progress;
+}
+
+/* 결과 화면 */
+.route {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-muted);
+}
+
+.baseline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.baselineTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.big {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--color-primary);
+  border-radius: 14px;
+  background: var(--color-primary-soft);
+}
+
+.cardNo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed #9ca3af;
+  border-radius: 14px;
+}
+
+.cardTitle {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.cardNo .cardTitle {
+  color: var(--color-text);
+}
+
+.metrics {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+
+.metric dt {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.metric dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.toggle legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.toggleRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.toggleButton {
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toggleButton[aria-pressed='true'] {
+  border: 2px solid var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.toggleButton:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* 뛰는 중 · 결과 */
+.countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.countdownValue {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrive {
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-primary);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.arrive:disabled {
+  background: #93c5fd;
+  cursor: progress;
+}
+
+.arriveLabel {
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.answerRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.answer {
+  min-height: 120px;
+  border-radius: 16px;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.answer:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.yes {
+  border: 0;
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.no {
+  border: 2px solid #9ca3af;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.done {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 15px;
+}

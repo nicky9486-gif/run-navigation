@@ -4,7 +4,10 @@ import { Login } from './pages/Login'
 import { Me } from './pages/Me'
 import { NotFound } from './pages/NotFound'
 import { Pace } from './pages/Pace'
+import { Result } from './pages/Result'
+import { Running } from './pages/Running'
 import { Signup } from './pages/Signup'
+import { Transit } from './pages/Transit'
 
 export function App() {
   return (
@@ -14,6 +17,9 @@ export function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/me" element={<Me />} />
       <Route path="/pace" element={<Pace />} />
+      <Route path="/transit" element={<Transit />} />
+      <Route path="/run/:id" element={<Running />} />
+      <Route path="/result/:id" element={<Result />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
