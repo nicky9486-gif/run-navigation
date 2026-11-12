@@ -418,5 +418,6 @@ where r.is_recommended
 - [완료] `baseline_arrival_at`, `recommended_arrival_at` → 추정값으로 정의
 - [완료] 카카오 `linkIdentity` → 이메일 동의 시 성공(3.2)
 - [완료, 방향 전환] 횡단보도 → 카카오 도보 안내문 파싱
-- [남음] 낮 시간대 `predictTimeSec1` 값과 `flag` 종류 확인(`node spike/s2/run.mjs` 재실행)
+- [완료, 2026-11-12] 낮 시간대 `predictTimeSec1`: 초 단위 숫자로 온다(배포한 recommend 함수 호출로 확인, 예: 10번 버스 2분 후)
+- [완료, 2026-11-12] 1.5km 후보: 경기도 버스노선 조회 `getBusRouteStationListv2`가 노선 정류장 전체(좌표·`stationSeq`·`turnSeq`)를 준다. 도착정보 `staOrder` = `stationSeq`
 - [완료, v3] S7: 익명 → 구글 연결(같은 이메일이면 `email_exists`), 구글 로그인 자동 연결, 익명 → 이메일 가입(즉시 비익명, JWT는 `refreshSession` 필요), 이메일 로그인

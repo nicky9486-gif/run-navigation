@@ -78,6 +78,14 @@
 
 ---
 
+## S8. 노선 경유정류소 + 낮 시간 도착 예측 (2026-11-12)
+
+- `getBusRouteStationListv2?routeId=200000185`(13-4번): 정류장 108개, 필드 `stationId, stationName, x, y, stationSeq, turnSeq, turnYn, mobileNo, regionName, centerYn, districtCd, adminName`. 회차 지점 `turnSeq=56`
+- 아주대병원(202000005)은 `stationSeq=20`이고 도착정보의 `staOrder=20`과 같다 → 두 API를 바로 잇는다
+- 길 건너편 같은 이름 정류장(203000066)은 `stationSeq=91`(회차 뒤) → "내릴 정류장보다 앞" 조건으로 자동 제외
+- 카카오 대중교통 응답(아주대→수원역)에는 경로가 15개, 탑승 정류장이 4곳(아주대병원, 우만동선경아파트, 창현고교, 아주대삼거리)
+- 낮 15시 배포 함수 호출: `predictTimeSec1`이 초 단위 숫자(예: 120초)로 옴. 첫 요청 3.1초, 같은 요청 키 재전송 0.25초(외부 호출 없음)
+
 ## S7. 구글 로그인·이메일 회원가입 (2026-11-10)
 
 테스트 페이지: `spike/s1` (S7 버튼). 설정: Supabase Google provider 켬, Email provider의 "Confirm email" 끔(erd.md 결정 16).
