@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   anonymous_provider_disabled: '지금은 로그인 없이 쓸 수 없어요. 잠시 후 다시 시도해 주세요.',
   identity_already_exists: '이미 다른 계정에 연결된 계정이에요.',
   access_denied: '로그인을 취소했어요.',
+  captcha_failed: '자동 가입 방지 확인에 실패했어요. 새로고침한 뒤 다시 시도해 주세요.',
 }
 
 const FALLBACK = '문제가 생겼어요. 잠시 후 다시 시도해 주세요.'

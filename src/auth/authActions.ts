@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { initialCallbackError, supabase } from '../lib/supabase'
+import { captchaToken } from './captcha'
 import { callbackErrorMessage } from './errors'
 
 export type OAuthProvider = 'kakao' | 'google'
@@ -39,7 +40,7 @@ export function ensureSession(): Promise<void> {
   ensuring ??= (async () => {
     const { data } = await supabase.auth.getSession()
     if (data.session) return
-    const { error } = await supabase.auth.signInAnonymously()
+    const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken: await captchaToken() } })
     if (error) throw error
   })().finally(() => {
     ensuring = null
@@ -72,7 +73,7 @@ export async function signUpWithEmail(nickname: string, email: string, password:
   const { data } = await supabase.auth.getSession()
   const user = data.session?.user
   if (!user) {
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { nickname } } })
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { nickname }, captchaToken: await captchaToken() } })
     if (error) throw error
     return
   }
@@ -90,7 +91,7 @@ export async function signUpWithEmail(nickname: string, email: string, password:
 
 /** 기존 이메일 계정으로 로그인한다. 지금 익명 기록은 버린다(docs/erd.md 결정 3). */
 export async function signInWithEmail(email: string, password: string): Promise<void> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: await captchaToken() } })
   if (error) throw error
 }
 
