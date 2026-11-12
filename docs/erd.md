@@ -245,7 +245,7 @@ erDiagram
 함께 적용할 조건:
 1. 익명 로그인 레이트 리밋(30회/시간/IP)을 발표·시연 전에 대시보드에서 올린다.
 2. Cloudflare Turnstile(또는 invisible CAPTCHA)을 붙인다. 붙이지 않는다면 그 이유를 문서로 남긴다. **[완료, 2026-11-12]** Invisible 위젯, Supabase Auth CAPTCHA 켬. 익명 접속·이메일 가입·이메일 로그인에 토큰을 보낸다(`src/auth/captcha.ts`). 카카오·구글(OAuth)은 검사 대상이 아니다.
-3. 익명 계정은 30일 뒤 삭제하는 정리 작업을 둔다(이번 마이그레이션 범위 밖, **아직 안 함**). `recommendations.user_id`는 `ON DELETE SET NULL`이라 KPI 데이터는 남는다.
+3. 익명 계정은 30일 뒤 삭제하는 정리 작업을 둔다**[완료, 2026-11-12]** `supabase/migrations/20261112000001_anonymous_cleanup.sql`: pg_cron 작업 `cleanup-anonymous-users`가 매일 04:00 KST에 만든 지 30일 지난 익명 계정을 지운다(클라이언트 호출 불가). 한계: 30일 넘게 익명으로 계속 쓰던 사용자도 지워지고 새 익명 계정으로 다시 시작한다. `recommendations.user_id`는 `ON DELETE SET NULL`이라 KPI 데이터는 남는다.
 
 ### 3.5 로그인 흐름 (A안)
 1. 첫 방문: 세션이 없으면 `signInAnonymously()`를 호출한다. 트리거가 profiles 행을 만든다(모든 컬럼 NULL).
