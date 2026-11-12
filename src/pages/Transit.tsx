@@ -110,7 +110,7 @@ export function Transit() {
   ]
 
   return (
-    <div className={auth.page}>
+    <div className={`${auth.page} ${styles.withMap}`}>
       <BackHeader />
       <main className={auth.main}>
         <h1 className={auth.title}>

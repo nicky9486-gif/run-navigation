@@ -26,6 +26,7 @@ export function KakaoMap({ label, markers, path, height = 200 }: Props) {
   useEffect(() => {
     let cancelled = false
     const overlays: KakaoOverlay[] = []
+    let resize: ResizeObserver | undefined
     const { markers: ms, path: ps } = JSON.parse(signature) as { markers: MapMarker[]; path?: [number, number][] }
     loadKakaoMaps()
       .then(({ maps }) => {
@@ -44,11 +45,19 @@ export function KakaoMap({ label, markers, path, height = 200 }: Props) {
           linePath.forEach((p) => bounds.extend(p))
           overlays.push(new maps.Polyline({ map, path: linePath, strokeWeight: 5, strokeColor: '#1D4ED8', strokeOpacity: 0.9 }))
         }
-        if (ms.length + (ps?.length ?? 0) > 1) map.setBounds(bounds)
+        const fit = () => (ms.length + (ps?.length ?? 0) > 1 ? map.setBounds(bounds) : map.setCenter(new maps.LatLng(ms[0].lat, ms[0].lng)))
+        fit()
+        // 컴퓨터 화면 전환·창 크기 변경 때 지도가 처음 크기에 묶이지 않게 한다
+        resize = new ResizeObserver(() => {
+          map.relayout()
+          fit()
+        })
+        resize.observe(ref.current)
       })
       .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
+      resize?.disconnect()
       overlays.forEach((o) => o.setMap(null))
     }
   }, [signature])

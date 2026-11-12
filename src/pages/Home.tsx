@@ -5,6 +5,7 @@ import { HomeMap } from '../components/HomeMap'
 import { PlaceSearch } from '../components/PlaceSearch'
 import { RecentSearches } from '../components/RecentSearches'
 import type { Place } from '../lib/kakaoMaps'
+import { FAQ } from '../lib/faq'
 import { currentPosition, locationErrorText } from '../lib/location'
 import { newRouteQuery } from '../lib/routeParams'
 import styles from '../styles/Home.module.css'
@@ -57,7 +58,7 @@ export function Home() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${transit.withMap}`}>
       <header className={styles.header}>
         <h1 className={styles.brand}>Run-Navigation</h1>
         {auth.status === 'loading' ? (
@@ -102,8 +103,19 @@ export function Home() {
         </form>
         <HomeMap />
         <RecentSearches disabled={pending} onPick={(place) => void go(place)} />
+        <section className={styles.faq} aria-labelledby="faq-title">
+          <h2 id="faq-title">자주 묻는 질문</h2>
+          {FAQ.map(({ q, a }) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </section>
       </main>
-      <footer className={styles.footer}>로그인 없이도 길찾기와 추천을 쓸 수 있어요 (기본 페이스 적용)</footer>
+      <footer className={styles.footer}>
+        로그인 없이도 길찾기와 추천을 쓸 수 있어요 (기본 페이스 적용) · <Link to="/privacy">개인정보처리방침</Link>
+      </footer>
     </div>
   )
 }

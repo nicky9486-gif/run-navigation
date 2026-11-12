@@ -30,6 +30,8 @@ export interface KakaoLatLngBounds {
 export interface KakaoMapInstance {
   setBounds: (bounds: KakaoLatLngBounds) => void
   setCenter: (latlng: unknown) => void
+  /** 컨테이너 크기가 바뀐 뒤 다시 맞춘다 */
+  relayout: () => void
 }
 
 export interface KakaoNamespace {

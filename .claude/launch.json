@@ -4,15 +4,34 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5180,
       "autoPort": false
     },
     {
       "name": "spike-s1",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["spike/s1/serve.mjs"],
+      "runtimeArgs": [
+        "spike/s1/serve.mjs"
+      ],
       "port": 5500
+    },
+    {
+      "name": "preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4180",
+        "--strictPort"
+      ],
+      "port": 4180,
+      "autoPort": false
     }
   ]
 }
