@@ -5,7 +5,7 @@ import type { RouteStation } from './gyeonggi.ts'
 type Point = [number, number]
 
 /**
- * 같은 노선에서 출발지 1.5km 안, 내릴 정류장보다 앞에 있는 정류장들.
+ * 같은 노선에서 출발지 2.5km(CANDIDATE_RADIUS_M) 안, 내릴 정류장보다 앞에 있는 정류장들.
  * 버스 진행 방향 앞쪽(탑승 정류장보다 뒤 순번)일수록 버스가 늦게 와서 뛸 여유가 생기므로 먼저 고른다.
  * shortcut: 순환·왕복 노선의 회차(turnSeq) 앞뒤를 구분하지 않고 stationSeq 순서만 본다. 회차 지점을 넘는 구간이 문제가 되면 turnSeq로 나눈다.
  */

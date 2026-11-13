@@ -155,15 +155,19 @@ describe('탈 수 있는지 판단', () => {
   })
 })
 
-describe('1.5km 후보 고르기', () => {
+describe('범위 안 후보 고르기', () => {
   const st = (seq: number, x: number): RouteStation => ({ stationId: `s${seq}`, name: `정류장${seq}`, mobileNo: null, region: null, point: [x, 37.28], seq })
   // 경도 0.01도 ≈ 885m (위도 37.28)
   const stations = [st(1, 127.0), st(2, 127.01), st(3, 127.02), st(4, 127.03), st(5, 127.04), st(6, 127.05)]
   const origin: [number, number] = [127.02, 37.28]
 
-  it('탑승 정류장 → 앞쪽(먼 순번부터) → 뒤쪽(가까운 순), 내릴 정류장 앞까지, 1.5km 안', () => {
-    const c = pickCandidates(stations, origin, 3, 6)
+  it('탑승 정류장 → 앞쪽(먼 순번부터) → 뒤쪽(가까운 순), 내릴 정류장 앞까지, 반경 안', () => {
+    const c = pickCandidates(stations, origin, 3, 6, 1500)
     expect(c.map((s) => s.stationId)).toEqual(['s3', 's4', 's2'])
+  })
+  it('기본 반경 2.5km면 1.8km 떨어진 정류장도 들어간다', () => {
+    const c = pickCandidates(stations, origin, 3, 6)
+    expect(c.map((s) => s.stationId)).toEqual(['s3', 's5', 's4', 's2', 's1'])
   })
   it('개수 제한', () => {
     expect(pickCandidates(stations, origin, 3, 6, 5000, 2)).toHaveLength(2)

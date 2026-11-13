@@ -73,7 +73,7 @@ interface Candidate {
   direct: { stations: RouteStation[]; finalWalkSec: number } | null
 }
 
-/** 카카오 경로의 버스 구간(환승 뒤 구간 포함) 중 출발지 1.5km 안에서 타는 것 → 같은 노선의 1.5km 안 정류장들 */
+/** 카카오 경로의 버스 구간(환승 뒤 구간 포함) 중 출발지 2.5km 안에서 타는 것 → 같은 노선의 2.5km 안 정류장들 */
 async function collectCandidates(origin: Point, dest: Point, legs: BusLeg[]): Promise<Candidate[]> {
   const routes: { leg: BusLeg; routeId: string; routeName: string; routeType: number; boardSeq: number; predictSec: number }[] = []
   const seenStations = new Set<string>()
