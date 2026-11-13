@@ -41,6 +41,8 @@ export interface Arrival {
   /** API는 숫자와 문자열을 섞어 보낸다 → 항상 문자열 (S3) */
   routeName: string
   staOrder: number
+  /** 경기도 노선 유형 코드. 11 직행좌석·14 광역급행 = 빨간 버스 */
+  routeType: number
   /** 첫 번째 버스 도착까지 초. 비어 있으면(운행 종료 등) null → 후보에서 제외 (감사 2) */
   predictSec: number | null
 }
@@ -52,6 +54,7 @@ export function parseArrivals(list: Record<string, unknown>[]): Arrival[] {
     routeId: String(a.routeId ?? ''),
     routeName: String(a.routeName ?? '').trim(),
     staOrder: Number(a.staOrder),
+    routeType: Number(a.routeTypeCd),
     predictSec: toSec(a.predictTimeSec1),
   }))
 }

@@ -5,7 +5,7 @@ import { BackHeader } from '../components/BackHeader'
 import { KakaoMap, type MapMarker } from '../components/KakaoMap'
 import { RecommendationCard } from '../components/RecommendationCard'
 import { RouteTabs } from '../components/RouteTabs'
-import { formatClock, minutesBetween } from '../lib/format'
+import { TransitRoutes } from '../components/TransitRoutes'
 import { readRoute } from '../lib/routeParams'
 import { RecommendError, requestRecommendation, startRun, type JudgeMode, type RecommendResult } from '../recommend/api'
 import auth from '../styles/Auth.module.css'
@@ -26,7 +26,7 @@ const REASON_TEXT = {
 export function Transit() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const { status: authStatus, isAnonymous } = useAuth()
+  const { status: authStatus, isAnonymous, error: authError } = useAuth()
   const route = readRoute(params)
   const input = route && { k: route.k, origin: route.origin, dest: route.dest, originName: route.origin.name }
   const [mode, setMode] = useState<JudgeMode>('normal')
@@ -100,8 +100,8 @@ export function Transit() {
     navigate(`/transit?${next}`, { replace: true })
   }
 
-  const baseline = Object.values(outcomes).find((o) => o?.status === 'ready' && o.result.recommendation?.baseline_arrival_at)
-  const baselineAt = baseline?.status === 'ready' ? baseline.result.recommendation?.baseline_arrival_at : null
+  const withRoutes = Object.values(outcomes).find((o) => o?.status === 'ready' && o.result.routes?.length)
+  const routes = withRoutes?.status === 'ready' ? (withRoutes.result.routes ?? []) : []
   const stop = current?.status === 'ready' ? current.result.recommendation?.bus_stops : null
   const markers: MapMarker[] = [
     { lat: input.origin.lat, lng: input.origin.lng, title: input.originName },
@@ -119,24 +119,22 @@ export function Transit() {
         <RouteTabs current="transit" query={params.toString()} />
         <KakaoMap label={`출발지, ${stop ? `추천 정류장 ${stop.name}, ` : ''}도착지 위치`} markers={markers} />
 
-        {baselineAt && (
-          <section className={styles.baseline} aria-labelledby="base-title">
-            <h2 id="base-title" className={styles.baselineTitle}>
-              기존 대중교통 경로
-            </h2>
-            <p className={styles.big}>
-              도착 <time dateTime={baselineAt}>{formatClock(baselineAt)}</time> 예상 ({minutesBetween(new Date().toISOString(), baselineAt)}분)
-            </p>
-          </section>
-        )}
-
         {runError && (
           <p role="alert" className={styles.alert}>
             {runError}
           </p>
         )}
 
-        {!current && (
+        {authStatus === 'error' && (
+          <p role="alert" className={styles.alert}>
+            {authError ?? '연결하지 못했어요.'}{' '}
+            <button type="button" className={styles.linkButton} onClick={() => window.location.reload()}>
+              다시 시도
+            </button>
+          </p>
+        )}
+
+        {!current && authStatus !== 'error' && (
           <div aria-busy="true" aria-label="추천 계산 중">
             <div className={`${auth.skeleton} ${auth.skeletonTall}`} />
             <p className={styles.muted}>주변 정류장의 실시간 버스 도착 정보를 확인하고 있어요…</p>
@@ -197,6 +195,8 @@ export function Transit() {
             onRefresh={refresh}
           />
         )}
+
+        <TransitRoutes routes={routes} />
       </main>
     </div>
   )

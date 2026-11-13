@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chooseBest, pickCandidates, rideFraction } from './candidates.ts'
+import { chooseBest, directAlight, pickCandidates, rideFraction, rideSecAlong } from './candidates.ts'
+import jamsilFixture from './fixtures/kakao_transit_ajou_jamsil.json'
 import arrivalFixture from './fixtures/gg_arrival_ajou.json'
 import aroundFixture from './fixtures/gg_station_around_ajou.json'
 import transitFixture from './fixtures/transit_ajou_suwonstn.json'
@@ -15,11 +16,18 @@ describe('카카오 대중교통 해석 (아주대 → 수원역, 스파이크 S
   it('기존 경로는 가장 빠른 경로의 소요시간', () => {
     expect(t.baselineSec).toBe(1930)
   })
-  it('경로마다 첫 버스 구간: 탑승 정류장, 같은 구간 노선들, 탑승 후 소요', () => {
-    // 경로 15개 중 (탑승 정류장, 노선 묶음)이 같은 것은 한 번만 → 12개. 탑승 정류장은 4곳
-    expect(t.busLegs).toHaveLength(12)
+  it('경로의 모든 버스 구간(환승 뒤 포함): 탑승 정류장, 같은 구간 노선들, 탑승 후 소요', () => {
+    // (탑승 정류장, 노선 묶음)이 같은 것은 한 번만 → 16개. 첫 버스 정류장 4곳 + 환승해서 타는 정류장 2곳
+    expect(t.busLegs).toHaveLength(16)
     expect(new Set(t.busLegs.map((l) => l.boardName))).toEqual(
-      new Set(['아주대.아주대학교병원', '우만동선경아파트', '창현고교.아주대학교.유신고교', '아주대삼거리']),
+      new Set([
+        '아주대.아주대학교병원',
+        '우만동선경아파트',
+        '창현고교.아주대학교.유신고교',
+        '아주대삼거리',
+        '아주대시외버스/아주대입구.우리은행',
+        '가족여성회관.이춘택병원.해움미술관.수원농협',
+      ]),
     )
     expect(t.busLegs[0].boardName).toBe('아주대.아주대학교병원')
     expect(t.busLegs[0].routeNames).toEqual(expect.arrayContaining(['13-4', '720-2', '11-1', '32-4']))
@@ -27,7 +35,46 @@ describe('카카오 대중교통 해석 (아주대 → 수원역, 스파이크 S
     expect(t.busLegs[0].afterBoardingSec).toBeGreaterThan(0)
   })
   it('응답이 비면 빈 결과', () => {
-    expect(parseTransit({ status: 'NO_RESULTS' })).toEqual({ baselineSec: null, busLegs: [] })
+    expect(parseTransit({ status: 'NO_RESULTS' })).toEqual({ baselineSec: null, busLegs: [], options: [] })
+  })
+})
+
+describe('환승 뒤 빨간 버스와 경로 목록 (아주대삼거리 → 와드 잠실점, 2026-11-13 응답)', () => {
+  const t = parseTransit(jamsilFixture)
+  it('환승해서 타는 빨간 버스 구간도 후보 재료로 나온다', () => {
+    const red = t.busLegs.filter((l) => l.routeNames.includes('1112') || l.routeNames.includes('1007'))
+    expect(red.map((l) => l.boardName)).toEqual(expect.arrayContaining(['영통입구(시외버스)', '우만동4단지']))
+    // 그 버스에 탄 뒤 소요만 센다 (앞의 마을·시내버스 구간 제외)
+    expect(red.find((l) => l.boardName === '우만동4단지')!.afterBoardingSec).toBeLessThan(80 * 60)
+    // 첫 버스 구간은 갈아탄 뒤 시간까지 afterBoardingSec에 들어가고, rideSec은 그 버스만의 시간이다
+    const feeder = t.busLegs.find((l) => l.routeNames.includes('7000'))!
+    expect(feeder.rideSec).toBeLessThan(15 * 60)
+    expect(feeder.afterBoardingSec - feeder.rideSec).toBeGreaterThan(60 * 60)
+  })
+  it('경로 목록은 소요시간 순, 버스 종류·요금·구간이 들어 있다', () => {
+    expect(t.options).toHaveLength(15)
+    expect(t.options.map((o) => o.totalSec)).toEqual([...t.options.map((o) => o.totalSec)].sort((a, b) => a - b))
+    expect(t.baselineSec).toBe(t.options[0].totalSec)
+    const first = t.options[0]
+    // 시외버스가 낀 경로는 요금이 없이 온다 → 화면에서 생략
+    expect(t.options.some((o) => (o.fare ?? 0) > 0)).toBe(true)
+    expect(first.legs.filter((l) => l.type === 'BUS').map((l) => l.names)).toContainEqual(['1112'])
+    expect(first.legs.find((l) => l.names.includes('1112'))!.busType).toBe('직행')
+  })
+})
+
+describe('직행 노선 확인과 버스 소요 추정', () => {
+  // 직선 위 정류장: 0.01도 간격(약 1.1km)
+  const line: RouteStation[] = [1, 2, 3, 4, 5].map((seq) => ({ stationId: `s${seq}`, name: `정류장${seq}`, mobileNo: '', region: '', point: [127 + seq * 0.01, 37.3] as [number, number], seq }))
+  it('탑승 정류장 뒤에서 목적지 500m 안 정류장을 직행 하차로 고른다', () => {
+    expect(directAlight(line, [127.05, 37.302], 2)?.seq).toBe(5)
+    expect(directAlight(line, [127.05, 37.302], 5)).toBeNull() // 뒤쪽 정류장은 안 된다
+    expect(directAlight(line, [127.2, 37.3], 2)).toBeNull() // 목적지 근처를 안 지나면 직행 아님
+  })
+  it('정류장 좌표를 이은 거리를 평균 시속 25km로 나눈다', () => {
+    const sec = rideSecAlong(line, 2, 5) // 경도 0.03도 ≈ 2.65km → 약 382초
+    expect(sec).toBeGreaterThan(370)
+    expect(sec).toBeLessThan(395)
   })
 })
 

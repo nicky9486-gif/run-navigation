@@ -32,7 +32,8 @@ export function Login() {
   }
 
   const message = error ?? auth.error
-  const notReady = auth.status !== 'ready'
+  // 익명 접속이 실패해도(예: 자동 가입 방지 확인 실패) 카카오·구글·이메일로는 로그인할 수 있게 둔다
+  const notReady = auth.status === 'loading'
 
   return (
     <div className={styles.page}>

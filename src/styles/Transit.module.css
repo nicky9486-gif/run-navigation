@@ -493,3 +493,63 @@
     bottom: 24px;
   }
 }
+
+/* 대중교통 경로 목록 */
+.routeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.routeItem {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.routeHead {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.routeHead strong {
+  font-size: 18px;
+}
+
+.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chipRed {
+  background: #d7263d;
+}
+
+.chipBlue {
+  background: #1d4ed8;
+}
+
+.chipGreen {
+  background: #15803d;
+}
+
+.chipSubway {
+  background: #4b5563;
+}

@@ -1,9 +1,10 @@
 // 러닝 환승 추천 (docs/erd.md 시나리오 1·4·6, docs/spike.md S2~S6)
 // POST { clientRequestId, origin:{lat,lng}, dest:{lat,lng,name,placeId?}, judgeMode?:'normal'|'sprint', searchId? }
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.115.0'
-import { chooseBest, pickCandidates, rideFraction } from '../_shared/candidates.ts'
+import { chooseBest, directAlight, pickCandidates, rideFraction, rideSecAlong } from '../_shared/candidates.ts'
 import { ggArrivalItem, ggArrivals, ggRouteStations, ggStationsAround, kakaoTransit, kakaoWalk, UpstreamError } from '../_shared/clients.ts'
-import { ALGO_VERSION, MAX_CANDIDATES, SAFETY_BUFFER_SEC } from '../_shared/config.ts'
+import { ALGO_VERSION, CANDIDATE_RADIUS_M, FINAL_WALK_SEC_PER_M, MAX_CANDIDATES, SAFETY_BUFFER_SEC } from '../_shared/config.ts'
+import { distanceM } from '../_shared/geo.ts'
 import { listFrom, matchStation, parseArrivals, parseRouteStations, parseStations, type RouteStation } from '../_shared/gyeonggi.ts'
 import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, type RouteRequest } from '../_shared/http.ts'
 import { judge, type Judgement } from '../_shared/judge.ts'
@@ -14,9 +15,14 @@ type Point = [number, number]
 type JudgeMode = 'normal' | 'sprint'
 
 // 출발지에서 버스 노선을 최대 몇 개까지 따라가 볼지 (노선마다 경유정류소 API 1회)
-const MAX_ROUTES = 2
+const MAX_ROUTES = 3
 // 카카오 경로의 탑승 정류장을 몇 곳까지 볼지 (정류장마다 주변정류소·도착정보 API 1회씩)
-const MAX_BOARD_STATIONS = 3
+const MAX_BOARD_STATIONS = 4
+// 빨간 버스(직행좌석·광역급행)는 카카오가 갈아타기용으로만 안내해도 목적지까지 바로 갈 수 있어 따로 더 본다
+const EXPRESS_TYPES = new Set([11, 14])
+const MAX_EXPRESS_ROUTES = 6
+// 노선마다 볼 정류장 수 (후보마다 카카오 도보 API 1회)
+const PER_ROUTE_CANDIDATES = 2
 const SELECT = '*, bus_stops(name, lat, lng)'
 
 interface Body extends RouteRequest {
@@ -63,35 +69,43 @@ interface Candidate {
   alightSeq: number
   /** 탑승 정류장이면 이미 받은 도착 예측을 쓴다 */
   knownPredictSec: number | null | undefined
+  /** 목적지 근처까지 그대로 가는 노선이면: 노선 정류장(소요 추정용)과 내린 뒤 걷는 시간 */
+  direct: { stations: RouteStation[]; finalWalkSec: number } | null
 }
 
-/** 카카오 경로의 탑승 정류장 → 같은 노선의 1.5km 안 정류장들 */
-async function collectCandidates(origin: Point, legs: BusLeg[]): Promise<Candidate[]> {
-  const routes: { leg: BusLeg; routeId: string; routeName: string; boardSeq: number; predictSec: number }[] = []
+/** 카카오 경로의 버스 구간(환승 뒤 구간 포함) 중 출발지 1.5km 안에서 타는 것 → 같은 노선의 1.5km 안 정류장들 */
+async function collectCandidates(origin: Point, dest: Point, legs: BusLeg[]): Promise<Candidate[]> {
+  const routes: { leg: BusLeg; routeId: string; routeName: string; routeType: number; boardSeq: number; predictSec: number }[] = []
   const seenStations = new Set<string>()
   for (const leg of legs) {
     if (seenStations.size >= MAX_BOARD_STATIONS) break
+    if (distanceM(origin, leg.boardPoint) > CANDIDATE_RADIUS_M) continue
     const board = matchStation(leg.boardName, leg.boardPoint, parseStations(listFrom(await ggStationsAround(leg.boardPoint))))
     if (!board || seenStations.has(board.stationId)) continue
     seenStations.add(board.stationId)
     for (const a of parseArrivals(listFrom(await ggArrivals(board.stationId)))) {
       // 운행 종료 등으로 예측값이 없으면 제외 (감사 2)
       if (a.predictSec !== null && leg.routeNames.includes(a.routeName)) {
-        routes.push({ leg, routeId: a.routeId, routeName: a.routeName, boardSeq: a.staOrder, predictSec: a.predictSec })
+        routes.push({ leg, routeId: a.routeId, routeName: a.routeName, routeType: a.routeType, boardSeq: a.staOrder, predictSec: a.predictSec })
       }
     }
   }
-  // 탑승 정류장에 버스가 곧 오는 노선일수록 "걸어서는 놓치고 뛰면 잡는" 경우라 먼저 본다
-  const chosen = routes.sort((a, b) => a.predictSec - b.predictSec).filter((r, i, all) => all.findIndex((x) => x.routeId === r.routeId) === i).slice(0, MAX_ROUTES)
+  // 예상 도착(버스 도착까지 + 탄 뒤 소요)이 빠른 노선부터 본다. 곧 오는 시내버스보다 조금 늦게 와도 멀리 빨리 가는 버스가 앞선다
+  const ranked = routes.sort((a, b) => a.predictSec + a.leg.afterBoardingSec - (b.predictSec + b.leg.afterBoardingSec)).filter((r, i, all) => all.findIndex((x) => x.routeId === r.routeId) === i)
+  const express = ranked.filter((r) => EXPRESS_TYPES.has(r.routeType)).slice(0, MAX_EXPRESS_ROUTES)
+  const chosen = [...express, ...ranked.filter((r) => !express.includes(r)).slice(0, MAX_ROUTES)]
 
-  const candidates: Candidate[] = []
+  const directFirst: Candidate[] = []
+  const others: Candidate[] = []
   for (const route of chosen) {
     const stations = parseRouteStations(listFrom(await ggRouteStations(route.routeId)))
-    const alight = stations.find((s) => s.seq > route.boardSeq && matchStation(route.leg.alightName, s.point, [s]))
+    // 카카오는 갈아타는 첫 버스로만 안내해도(예: 1007-1 → 우만동4단지) 그 노선이 목적지 근처까지 가면 그대로 타고 간다
+    const nearDest = directAlight(stations, dest, route.boardSeq)
+    const alight = nearDest ?? stations.find((s) => s.seq > route.boardSeq && matchStation(route.leg.alightName, s.point, [s]))
     if (!alight) continue
-    for (const station of pickCandidates(stations, origin, route.boardSeq, alight.seq)) {
-      if (candidates.some((c) => c.station.stationId === station.stationId && c.routeId === route.routeId)) continue
-      candidates.push({
+    const direct = nearDest ? { stations, finalWalkSec: Math.round(distanceM(nearDest.point, dest) * FINAL_WALK_SEC_PER_M) } : null
+    for (const station of pickCandidates(stations, origin, route.boardSeq, alight.seq, undefined, PER_ROUTE_CANDIDATES)) {
+      ;(direct ? directFirst : others).push({
         station,
         routeId: route.routeId,
         routeName: route.routeName,
@@ -99,10 +113,12 @@ async function collectCandidates(origin: Point, legs: BusLeg[]): Promise<Candida
         boardSeq: route.boardSeq,
         alightSeq: alight.seq,
         knownPredictSec: station.seq === route.boardSeq ? route.predictSec : undefined,
+        direct,
       })
     }
   }
-  return candidates.slice(0, MAX_CANDIDATES)
+  // 목적지까지 바로 가는 노선을 먼저 평가한다 (외부 API 호출 수 제한 때문에 뒤쪽은 잘린다)
+  return [...directFirst, ...others].slice(0, MAX_CANDIDATES)
 }
 
 async function predictAt(c: Candidate): Promise<number | null> {
@@ -127,7 +143,8 @@ Deno.serve(async (req) => {
     if (!searchId) return fail(404, 'search_not_found', 'searchId does not belong to this user')
 
     const cached = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).maybeSingle()
-    if (cached.data) return json(200, { searchId, cached: true, recommendation: cached.data })
+    // 경로 목록은 저장하지 않으므로 다시 불러올 때는 카카오 경로만 새로 받는다
+    if (cached.data) return json(200, { searchId, cached: true, recommendation: cached.data, routes: parseTransit(await kakaoTransit(body.origin, body.dest)).options })
 
     const pace = await loadJudgePace(db, userId, body.judgeMode)
     if (!pace) return fail(409, 'sprint_pace_missing', 'save a sprint pace first')
@@ -135,7 +152,7 @@ Deno.serve(async (req) => {
     const startedMs = Date.now()
     const transit = parseTransit(await kakaoTransit(body.origin, body.dest))
     const baselineArrivalMs = transit.baselineSec === null ? null : startedMs + transit.baselineSec * 1000
-    const candidates = await collectCandidates(body.origin, transit.busLegs)
+    const candidates = await collectCandidates(body.origin, body.dest, transit.busLegs)
 
     const evaluated: (Candidate & Judgement & { distanceM: number; busArrivalMs: number; recommendedArrivalMs: number; crosswalkCount: number })[] = []
     for (const c of candidates) {
@@ -145,12 +162,17 @@ Deno.serve(async (req) => {
       if (!walk) continue
       const busArrivalMs = startedMs + predictSec * 1000
       const j = judge({ secondsUntilBus: predictSec, distanceM: walk.distanceM, judgePaceSec: pace.paceSec, crosswalkCount: walk.crosswalkCount })
-      const recommendedArrivalMs = busArrivalMs + Math.round(c.leg.afterBoardingSec * rideFraction(c.boardSeq, c.station.seq, c.alightSeq)) * 1000
+      const afterBoardingSec = c.direct
+        ? rideSecAlong(c.direct.stations, c.station.seq, c.alightSeq) + c.direct.finalWalkSec
+        : // 정류장 비율은 이 버스 구간에만 적용한다. 갈아탄 뒤 구간(예: 7000 → 우만동4단지 → 1007)은 줄지 않는다
+          c.leg.afterBoardingSec - c.leg.rideSec + Math.round(c.leg.rideSec * rideFraction(c.boardSeq, c.station.seq, c.alightSeq))
+      const recommendedArrivalMs = busArrivalMs + afterBoardingSec * 1000
       evaluated.push({ ...c, ...j, distanceM: walk.distanceM, crosswalkCount: walk.crosswalkCount, busArrivalMs, recommendedArrivalMs })
     }
 
     const picked = chooseBest(evaluated, baselineArrivalMs)
-    if (!picked) return json(200, { searchId, cached: false, recommendation: null, reason: candidates.length ? 'no_live_arrivals' : 'no_bus_candidates' })
+    const routes = transit.options
+    if (!picked) return json(200, { searchId, cached: false, recommendation: null, routes, reason: candidates.length ? 'no_live_arrivals' : 'no_bus_candidates' })
     const { best, recommended } = picked
 
     // 추천 행이 정류장을 참조하므로(FK) 먼저 정류장 캐시를 갱신한다
@@ -194,10 +216,10 @@ Deno.serve(async (req) => {
     if (saved.error?.code === '23505') {
       // 같은 검색·같은 모드를 동시에 계산한 요청이 먼저 저장했다 → 그 결과를 쓴다
       const again = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).single()
-      return json(200, { searchId, cached: true, recommendation: again.data })
+      return json(200, { searchId, cached: true, recommendation: again.data, routes })
     }
     if (saved.error) throw saved.error
-    return json(200, { searchId, cached: false, recommendation: saved.data, evaluatedCount: evaluated.length })
+    return json(200, { searchId, cached: false, recommendation: saved.data, routes, evaluatedCount: evaluated.length })
   } catch (e) {
     if (e instanceof UpstreamError) return fail(502, 'upstream_error', e.message)
     console.error(e)

@@ -24,7 +24,7 @@ const ERROR_TEXT: Record<string, string> = {
 export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {
   const [params] = useSearchParams()
   const route = readRoute(params)
-  const { status, user } = useAuth()
+  const { status, user, error: authError } = useAuth()
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [retry, setRetry] = useState(0)
   const wk = route?.wk
@@ -67,7 +67,16 @@ export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {
         </h1>
         <RouteTabs current={tab} query={params.toString()} />
 
-        {!current && (
+        {status === 'error' && (
+          <p role="alert" className={styles.alert}>
+            {authError ?? '연결하지 못했어요.'}{' '}
+            <button type="button" className={styles.linkButton} onClick={() => window.location.reload()}>
+              다시 시도
+            </button>
+          </p>
+        )}
+
+        {!current && status !== 'error' && (
           <div aria-busy="true" aria-label="경로 불러오는 중">
             <div className={`${auth.skeleton} ${auth.skeletonTall}`} />
           </div>

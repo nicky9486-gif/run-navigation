@@ -1,4 +1,4 @@
-import { CANDIDATE_RADIUS_M, MAX_CANDIDATES } from './config.ts'
+import { BUS_AVG_KMH, CANDIDATE_RADIUS_M, DIRECT_DEST_MAX_M, MAX_CANDIDATES } from './config.ts'
 import { distanceM } from './geo.ts'
 import type { RouteStation } from './gyeonggi.ts'
 
@@ -54,4 +54,30 @@ export function chooseBest<T extends Evaluated>(items: T[], baselineArrivalMs: n
     .sort((a, b) => a.recommendedArrivalMs - b.recommendedArrivalMs)
   if (wins.length) return { best: wins[0], recommended: true }
   return { best: [...items].sort((a, b) => b.marginSec - a.marginSec)[0], recommended: false }
+}
+
+/** 탑승 정류장 뒤(진행 방향) 정류장 중 목적지에서 가장 가까운 곳. maxM보다 멀면 직행이 아니다 */
+export function directAlight(stations: RouteStation[], dest: Point, boardSeq: number, maxM = DIRECT_DEST_MAX_M): RouteStation | null {
+  let best: RouteStation | null = null
+  let bestM = Infinity
+  for (const s of stations) {
+    if (s.seq <= boardSeq) continue
+    const m = distanceM(s.point, dest)
+    if (m < bestM) {
+      best = s
+      bestM = m
+    }
+  }
+  return bestM <= maxM ? best : null
+}
+
+/**
+ * 노선 정류장 좌표를 이어 잰 거리로 추정한 버스 소요(초).
+ * shortcut: 평균 속도 하나로 추정한다(정체·고속도로 구간 차이 무시). 노선별 운행 시간 데이터가 생기면 바꾼다.
+ */
+export function rideSecAlong(stations: RouteStation[], fromSeq: number, toSeq: number, kmh = BUS_AVG_KMH): number {
+  const path = stations.filter((s) => s.seq >= fromSeq && s.seq <= toSeq).sort((a, b) => a.seq - b.seq)
+  let meters = 0
+  for (let i = 1; i < path.length; i++) meters += distanceM(path[i - 1].point, path[i].point)
+  return Math.round(meters / (kmh / 3.6))
 }

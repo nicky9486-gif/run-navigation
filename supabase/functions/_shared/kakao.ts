@@ -8,9 +8,14 @@ interface KakaoStep {
     distance?: number
     guidance?: string
     stops?: { name?: string }[]
-    vehicles?: { name?: string | number }[]
+    vehicles?: { name?: string | number; type?: string }[]
   }
   path?: { points?: Point[] }
+}
+
+interface KakaoRoute {
+  properties?: { totalTime?: number; transfers?: number; fare?: { value?: number } }
+  steps?: KakaoStep[]
 }
 
 export interface BusLeg {
@@ -19,40 +24,101 @@ export interface BusLeg {
   alightName: string
   /** 같은 구간을 가는 노선 번호들 (문자열) */
   routeNames: string[]
-  /** 버스에 탄 뒤부터 목적지까지 걸리는 시간(초) */
+  /** 이 버스에 탄 뒤부터 목적지까지 걸리는 시간(초). 갈아탄 뒤 구간까지 포함 */
   afterBoardingSec: number
+  /** 이 버스 구간만의 시간(초) */
+  rideSec: number
+}
+
+/** 화면에 보여줄 경로 한 구간 */
+export interface RouteLeg {
+  type: 'BUS' | 'SUBWAY' | 'WALK'
+  /** 노선 번호나 지하철 노선명. 도보는 빈 배열 */
+  names: string[]
+  /** 버스 종류 (일반·좌석·직행좌석·광역·마을 등, 카카오 표기 그대로) */
+  busType: string | null
+  from: string
+  to: string
+  sec: number
+  stopCount: number
+}
+
+/** 화면에 보여줄 대중교통 경로 하나 */
+export interface RouteOption {
+  totalSec: number
+  fare: number | null
+  transfers: number
+  walkSec: number
+  legs: RouteLeg[]
 }
 
 export interface TransitSummary {
   /** 가장 빠른 기존 경로 소요(초) */
   baselineSec: number | null
   busLegs: BusLeg[]
+  /** 소요시간 순 경로 목록 */
+  options: RouteOption[]
 }
 
-/** 경로마다 첫 버스 구간을 뽑는다. 같은 정류장·같은 노선 조합은 한 번만 */
+const LEG_TYPE: Record<string, RouteLeg['type']> = { BUS: 'BUS', SUBWAY: 'SUBWAY', WALKING: 'WALK' }
+
+function toOption(route: KakaoRoute): RouteOption | null {
+  const totalSec = route.properties?.totalTime
+  if (typeof totalSec !== 'number') return null
+  const legs: RouteLeg[] = (route.steps ?? []).flatMap((step) => {
+    const p = step.properties ?? {}
+    const type = LEG_TYPE[p.type ?? '']
+    if (!type) return []
+    const vehicles = p.vehicles ?? []
+    const stops = p.stops ?? []
+    return [{
+      type,
+      // 같은 번호가 두 번 오기도 해서(예: 1112/1112) 한 번만 둔다
+      names: [...new Set(vehicles.map((v) => String(v.name ?? '').trim()).filter(Boolean))],
+      busType: type === 'BUS' ? (vehicles[0]?.type ?? null) : null,
+      from: stops[0]?.name ?? '',
+      to: stops.at(-1)?.name ?? '',
+      sec: p.time ?? 0,
+      stopCount: Math.max(stops.length - 1, 0),
+    }]
+  })
+  return {
+    totalSec,
+    fare: route.properties?.fare?.value ?? null,
+    transfers: route.properties?.transfers ?? 0,
+    walkSec: legs.filter((l) => l.type === 'WALK').reduce((sum, l) => sum + l.sec, 0),
+    legs,
+  }
+}
+
+/**
+ * 경로의 모든 버스 구간을 뽑는다(같은 정류장·같은 노선 조합은 한 번만).
+ * 첫 버스만이 아니라 환승해서 타는 버스(예: 마을버스 → 빨간 버스)도 넣어야
+ * "그 정류장까지 바로 뛰어가서 타기"를 후보로 볼 수 있다. 너무 먼 정류장은 호출하는 쪽이 거른다.
+ */
 export function parseTransit(body: unknown): TransitSummary {
-  const routes = ((body as { routes?: { properties?: { totalTime?: number }; steps?: KakaoStep[] }[] })?.routes) ?? []
-  const times = routes.map((r) => r.properties?.totalTime).filter((t): t is number => typeof t === 'number')
+  const routes = ((body as { routes?: KakaoRoute[] })?.routes) ?? []
+  const options = routes.map(toOption).filter((o): o is RouteOption => o !== null).sort((a, b) => a.totalSec - b.totalSec)
   const busLegs: BusLeg[] = []
   const seen = new Set<string>()
   for (const route of routes) {
     const steps = route.steps ?? []
-    const index = steps.findIndex((s) => s.properties?.type === 'BUS')
-    if (index < 0) continue
-    const step = steps[index]
-    const boardPoint = step.path?.points?.[0]
-    const stops = step.properties?.stops ?? []
-    const boardName = stops[0]?.name
-    const alightName = stops.at(-1)?.name
-    const routeNames = (step.properties?.vehicles ?? []).map((v) => String(v.name ?? '').trim()).filter(Boolean)
-    if (!boardPoint || !boardName || !alightName || routeNames.length === 0) continue
-    const key = `${boardName}|${routeNames.join(',')}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    const afterBoardingSec = steps.slice(index).reduce((sum, s) => sum + (s.properties?.time ?? 0), 0)
-    busLegs.push({ boardName, boardPoint, alightName, routeNames, afterBoardingSec })
+    steps.forEach((step, index) => {
+      if (step.properties?.type !== 'BUS') return
+      const boardPoint = step.path?.points?.[0]
+      const stops = step.properties?.stops ?? []
+      const boardName = stops[0]?.name
+      const alightName = stops.at(-1)?.name
+      const routeNames = [...new Set((step.properties?.vehicles ?? []).map((v) => String(v.name ?? '').trim()).filter(Boolean))]
+      if (!boardPoint || !boardName || !alightName || routeNames.length === 0) return
+      const key = `${boardName}|${routeNames.join(',')}`
+      if (seen.has(key)) return
+      seen.add(key)
+      const afterBoardingSec = steps.slice(index).reduce((sum, s) => sum + (s.properties?.time ?? 0), 0)
+      busLegs.push({ boardName, boardPoint, alightName, routeNames, afterBoardingSec, rideSec: step.properties?.time ?? 0 })
+    })
   }
-  return { baselineSec: times.length ? Math.min(...times) : null, busLegs }
+  return { baselineSec: options[0]?.totalSec ?? null, busLegs, options }
 }
 
 export interface WalkSummary {

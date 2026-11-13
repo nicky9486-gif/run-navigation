@@ -1,4 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
+import type { RouteOption } from '../../supabase/functions/_shared/kakao.ts'
 import { supabase } from '../lib/supabase'
 
 export type JudgeMode = 'normal' | 'sprint'
@@ -43,6 +44,8 @@ export interface RecommendResult {
   searchId: string
   recommendation: Recommendation | null
   reason?: 'no_bus_candidates' | 'no_live_arrivals'
+  /** 카카오 대중교통 경로 목록 (빠른 순) */
+  routes?: RouteOption[]
 }
 
 /** 서버가 돌려준 에러 코드(unauthorized, sprint_pace_missing, upstream_error …)를 그대로 담는다 */
