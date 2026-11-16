@@ -45,6 +45,8 @@ export interface Arrival {
   routeType: number
   /** 첫 번째 버스 도착까지 초. 비어 있으면(운행 종료 등) null → 후보에서 제외 (감사 2) */
   predictSec: number | null
+  /** 두 번째 버스 도착까지 초 (첫 버스를 못 탈 때) */
+  predictSec2: number | null
 }
 
 const toSec = (v: unknown) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -56,6 +58,7 @@ export function parseArrivals(list: Record<string, unknown>[]): Arrival[] {
     staOrder: Number(a.staOrder),
     routeType: Number(a.routeTypeCd),
     predictSec: toSec(a.predictTimeSec1),
+    predictSec2: toSec(a.predictTimeSec2),
   }))
 }
 

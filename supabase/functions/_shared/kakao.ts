@@ -169,3 +169,38 @@ export function parseWalk(body: unknown): WalkSummary | null {
     path: thinPath(steps.flatMap((s) => s.path?.points ?? [])),
   }
 }
+
+/** 실시간 도착을 반영한 경로 (목록 정렬·비교 기준) */
+export interface LiveRouteOption extends RouteOption {
+  /** 지금부터 목적지 도착까지(초): 첫 정류장까지 이동 + 탈 수 있는 버스까지 대기 + 이동 */
+  etaSec: number
+  /** 탈 수 있는 첫 버스까지 남은 시간(초). 실시간 정보가 없으면 null (시간표 기준) */
+  waitSec: number | null
+  /** 그 버스 번호 */
+  liveBus: string | null
+}
+
+/**
+ * 카카오 소요시간(totalSec)은 버스를 기다리는 시간이 빠져 있다. 46분 뒤에 오는 버스 경로가
+ * 1분 뒤에 오는 버스 경로보다 위에 오지 않게, 첫 정류장까지 가는 동안 놓치지 않는 가장 빠른 버스를 기다린 뒤 출발한다고 보고 계산한다.
+ * approachSec: 카카오가 출발 도보를 주지 않았을 때 쓸 첫 정류장까지 걷는 시간 추정
+ * predicts: 첫 정류장에서 이 경로 노선들의 도착 예측(초, 첫·두 번째 버스)
+ */
+export function liveEta(option: RouteOption, approachSec: number, predicts: { routeName: string; sec: number }[]): LiveRouteOption {
+  const firstRide = option.legs.findIndex((l) => l.type !== 'WALK')
+  const preWalk = option.legs.slice(0, Math.max(firstRide, 0)).reduce((sum, l) => sum + l.sec, 0)
+  const reachSec = preWalk > 0 ? preWalk : approachSec
+  const restSec = option.totalSec - preWalk
+  const catchable = option.legs[firstRide]?.type === 'BUS' ? predicts.filter((p) => p.sec >= reachSec).sort((a, b) => a.sec - b.sec)[0] : undefined
+  if (!catchable) return { ...option, etaSec: reachSec + restSec, waitSec: null, liveBus: null }
+  return { ...option, etaSec: catchable.sec + restSec, waitSec: catchable.sec, liveBus: catchable.routeName }
+}
+
+/**
+ * 경로 목록 순서: 언제 올지 확인된 경로(실시간 버스, 또는 지하철로 시작)를 실제 도착 순으로 먼저,
+ * 버스로 시작하는데 실시간 정보가 없는 경로(시외버스·운행 정보 없음)는 뒤로. 대기 0분으로 계산돼 맨 위에 오는 것을 막는다
+ */
+export function compareLive(a: LiveRouteOption, b: LiveRouteOption): number {
+  const unknown = (o: LiveRouteOption) => Number(o.waitSec === null && o.legs.find((l) => l.type !== 'WALK')?.type === 'BUS')
+  return unknown(a) - unknown(b) || a.etaSec - b.etaSec
+}

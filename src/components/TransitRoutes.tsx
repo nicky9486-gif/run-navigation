@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RouteOption } from '../../supabase/functions/_shared/kakao.ts'
+import type { LiveRouteOption, RouteOption } from '../../supabase/functions/_shared/kakao.ts'
 import { formatClock } from '../lib/format'
 import { legTone, type LegTone } from '../lib/routeMap'
 import { requestArrivals, type LiveArrival } from '../recommend/api'
@@ -16,7 +16,7 @@ const CHIP: Record<LegTone, string> = {
 const minutes = (sec: number) => Math.max(1, Math.round(sec / 60))
 
 interface Props {
-  routes: RouteOption[]
+  routes: LiveRouteOption[]
   selected: number | null
   onSelect: (index: number | null) => void
 }
@@ -35,21 +35,25 @@ export function TransitRoutes({ routes, selected, onSelect }: Props) {
       <h2 id="routes-title" className={styles.recentTitle}>
         대중교통 경로
       </h2>
-      <p className={styles.muted}>경로를 누르면 지도에 표시하고 첫 버스 도착 시간을 알려드려요.</p>
+      <p className={styles.muted}>지금 출발하면 도착하는 순서예요. 버스 기다리는 시간까지 더했어요. 누르면 지도에 표시해요.</p>
       <ol className={styles.routeList}>
         {shown.map((r, i) => {
           const rides = r.legs.filter((l) => l.type !== 'WALK')
-          const arrival = new Date(openedAt + r.totalSec * 1000).toISOString()
+          // 서버가 첫 버스 대기까지 더한 실제 도착(etaSec) 순으로 정렬해서 준다
+          const arrival = new Date(openedAt + r.etaSec * 1000).toISOString()
           const open = selected === i
           return (
             <li key={i} className={styles.routeItem} data-selected={open || undefined}>
               <button type="button" className={styles.routePick} aria-expanded={open} onClick={() => onSelect(open ? null : i)}>
                 <span className={styles.routeHead}>
-                  <strong>{minutes(r.totalSec)}분</strong>
+                  <strong>{minutes(r.etaSec)}분</strong>
                   <span className={styles.muted}>
                     <time dateTime={arrival}>{formatClock(arrival)}</time> 도착 · 환승 {r.transfers}회 · 도보 {minutes(r.walkSec)}분
                     {r.fare ? ` · ${r.fare.toLocaleString('ko-KR')}원` : ''}
                   </span>
+                </span>
+                <span className={r.waitSec === null ? styles.muted : styles.waitLine}>
+                  {r.waitSec === null ? `실시간 정보 없음 · 이동 ${minutes(r.totalSec)}분 (시간표 기준)` : `${r.liveBus}번 ${minutes(r.waitSec)}분 후 출발 · 이동 ${minutes(r.totalSec)}분`}
                 </span>
                 <span className={styles.chips} aria-label="타는 순서">
                   {rides.map((l, j) => (

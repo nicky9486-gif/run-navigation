@@ -1,5 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { RouteOption } from '../../supabase/functions/_shared/kakao.ts'
+import type { LiveRouteOption } from '../../supabase/functions/_shared/kakao.ts'
 import { supabase } from '../lib/supabase'
 
 export type JudgeMode = 'normal' | 'sprint'
@@ -44,8 +44,8 @@ export interface RecommendResult {
   searchId: string
   recommendation: Recommendation | null
   reason?: 'no_bus_candidates' | 'no_live_arrivals'
-  /** 카카오 대중교통 경로 목록 (빠른 순) */
-  routes?: RouteOption[]
+  /** 카카오 대중교통 경로 목록 (첫 버스 대기 포함 실제 도착 순) */
+  routes?: LiveRouteOption[]
   /** 출발지 → 추천(또는 가장 아까운) 정류장 도보 경로 [경도, 위도] */
   runPath?: [number, number][]
 }

@@ -5,10 +5,10 @@ import { chooseBest, directAlight, pickCandidates, rideFraction, rideSecAlong } 
 import { ggArrivalItem, ggArrivals, ggRouteStations, ggStationsAround, kakaoTransit, kakaoWalk, UpstreamError } from '../_shared/clients.ts'
 import { ALGO_VERSION, CANDIDATE_RADIUS_M, FINAL_WALK_SEC_PER_M, MAX_CANDIDATES, SAFETY_BUFFER_SEC } from '../_shared/config.ts'
 import { distanceM } from '../_shared/geo.ts'
-import { listFrom, matchStation, parseArrivals, parseRouteStations, parseStations, type RouteStation } from '../_shared/gyeonggi.ts'
+import { listFrom, matchStation, parseArrivals, parseRouteStations, parseStations, type Arrival, type RouteStation, type Station } from '../_shared/gyeonggi.ts'
 import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, type RouteRequest } from '../_shared/http.ts'
 import { judge, type Judgement } from '../_shared/judge.ts'
-import { parseTransit, parseWalk, type BusLeg } from '../_shared/kakao.ts'
+import { compareLive, liveEta, parseTransit, parseWalk, type BusLeg, type LiveRouteOption, type RouteOption } from '../_shared/kakao.ts'
 import { pickDefaultPace, type DefaultPaceRow, type Gender } from '../_shared/pace.ts'
 
 type Point = [number, number]
@@ -60,6 +60,44 @@ async function loadJudgePace(db: SupabaseClient, userId: string, mode: JudgeMode
   return { paceSec: sec, source: 'default' as const }
 }
 
+type StationLookup = (name: string, point: Point) => Promise<{ station: Station; arrivals: Arrival[] } | null>
+
+/** 정류장 이름·좌표 → 경기도 정류장과 실시간 도착. 같은 요청 안에서는 한 번만 부른다 */
+function stationLookup(): StationLookup {
+  const memo = new Map<string, Promise<{ station: Station; arrivals: Arrival[] } | null>>()
+  return (name, point) => {
+    const key = `${name}|${point[0].toFixed(4)},${point[1].toFixed(4)}`
+    let hit = memo.get(key)
+    if (!hit) {
+      hit = (async () => {
+        const station = matchStation(name, point, parseStations(listFrom(await ggStationsAround(point))))
+        if (!station) return null
+        return { station, arrivals: parseArrivals(listFrom(await ggArrivals(station.stationId))) }
+      })()
+      memo.set(key, hit)
+    }
+    return hit
+  }
+}
+
+/** 경로 목록을 실제 도착(첫 버스 대기 포함) 순으로. 경기도 밖 정류장·지하철 시작 경로는 시간표 기준 */
+async function rankRoutes(origin: Point, options: RouteOption[], lookup: StationLookup): Promise<LiveRouteOption[]> {
+  const ranked = await Promise.all(
+    options.map(async (o) => {
+      const first = o.legs.find((l) => l.type !== 'WALK')
+      const board = first?.path[0]
+      const approachSec = board ? Math.round(distanceM(origin, board) * FINAL_WALK_SEC_PER_M) : 0
+      if (first?.type !== 'BUS' || !board) return liveEta(o, approachSec, [])
+      const found = await lookup(first.from, board).catch(() => null)
+      const predicts = (found?.arrivals ?? [])
+        .filter((a) => first.names.includes(a.routeName))
+        .flatMap((a) => [a.predictSec, a.predictSec2].filter((sec): sec is number => sec !== null).map((sec) => ({ routeName: a.routeName, sec })))
+      return liveEta(o, approachSec, predicts)
+    }),
+  )
+  return ranked.sort(compareLive)
+}
+
 interface Candidate {
   station: RouteStation
   routeId: string
@@ -74,16 +112,16 @@ interface Candidate {
 }
 
 /** 카카오 경로의 버스 구간(환승 뒤 구간 포함) 중 출발지 2.5km 안에서 타는 것 → 같은 노선의 2.5km 안 정류장들 */
-async function collectCandidates(origin: Point, dest: Point, legs: BusLeg[]): Promise<Candidate[]> {
+async function collectCandidates(origin: Point, dest: Point, legs: BusLeg[], lookup: StationLookup): Promise<Candidate[]> {
   const routes: { leg: BusLeg; routeId: string; routeName: string; routeType: number; boardSeq: number; predictSec: number }[] = []
   const seenStations = new Set<string>()
   for (const leg of legs) {
     if (seenStations.size >= MAX_BOARD_STATIONS) break
     if (distanceM(origin, leg.boardPoint) > CANDIDATE_RADIUS_M) continue
-    const board = matchStation(leg.boardName, leg.boardPoint, parseStations(listFrom(await ggStationsAround(leg.boardPoint))))
-    if (!board || seenStations.has(board.stationId)) continue
-    seenStations.add(board.stationId)
-    for (const a of parseArrivals(listFrom(await ggArrivals(board.stationId)))) {
+    const found = await lookup(leg.boardName, leg.boardPoint)
+    if (!found || seenStations.has(found.station.stationId)) continue
+    seenStations.add(found.station.stationId)
+    for (const a of found.arrivals) {
       // 운행 종료 등으로 예측값이 없으면 제외 (감사 2)
       if (a.predictSec !== null && leg.routeNames.includes(a.routeName)) {
         routes.push({ leg, routeId: a.routeId, routeName: a.routeName, routeType: a.routeType, boardSeq: a.staOrder, predictSec: a.predictSec })
@@ -147,7 +185,7 @@ Deno.serve(async (req) => {
     if (cached.data) {
       const stop = cached.data.bus_stops as { lat: number; lng: number } | null
       const [transitBody, walkBody] = await Promise.all([kakaoTransit(body.origin, body.dest), stop ? kakaoWalk(body.origin, [stop.lng, stop.lat]) : null])
-      return json(200, { searchId, cached: true, recommendation: cached.data, routes: parseTransit(transitBody).options, runPath: parseWalk(walkBody)?.path ?? [] })
+      return json(200, { searchId, cached: true, recommendation: cached.data, routes: await rankRoutes(body.origin, parseTransit(transitBody).options, stationLookup()), runPath: parseWalk(walkBody)?.path ?? [] })
     }
 
     const pace = await loadJudgePace(db, userId, body.judgeMode)
@@ -155,8 +193,11 @@ Deno.serve(async (req) => {
 
     const startedMs = Date.now()
     const transit = parseTransit(await kakaoTransit(body.origin, body.dest))
-    const baselineArrivalMs = transit.baselineSec === null ? null : startedMs + transit.baselineSec * 1000
-    const candidates = await collectCandidates(body.origin, body.dest, transit.busLegs)
+    const lookup = stationLookup()
+    const candidates = await collectCandidates(body.origin, body.dest, transit.busLegs, lookup)
+    const routes = await rankRoutes(body.origin, transit.options, lookup)
+    // "뛰면 더 빠른지"는 기다리는 시간까지 더한 기존 경로의 실제 도착과 비교한다
+    const baselineArrivalMs = routes.length ? startedMs + routes[0].etaSec * 1000 : null
 
     const evaluated: (Candidate & Judgement & { distanceM: number; busArrivalMs: number; recommendedArrivalMs: number; crosswalkCount: number; runPath: Point[] })[] = []
     for (const c of candidates) {
@@ -175,7 +216,6 @@ Deno.serve(async (req) => {
     }
 
     const picked = chooseBest(evaluated, baselineArrivalMs)
-    const routes = transit.options
     if (!picked) return json(200, { searchId, cached: false, recommendation: null, routes, reason: candidates.length ? 'no_live_arrivals' : 'no_bus_candidates' })
     const { best, recommended } = picked
 
