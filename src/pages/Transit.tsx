@@ -143,11 +143,11 @@ export function Transit() {
     <div className={`${auth.page} ${styles.withMap}`}>
       <BackHeader />
       <main className={auth.main}>
-        <h1 className={auth.title}>
+        <h1 className={styles.routeTitle}>
           {input.originName} → {input.dest.name}
         </h1>
         <RouteTabs current="transit" query={params.toString()} />
-        <div id="route-map">
+        <div id="route-map" className={styles.mapBleed}>
           <KakaoMap label={mapLabel} markers={markers} lines={lines} height={240} />
           {pickedRoute && (
             <button type="button" className={styles.linkButton} onClick={() => setPicked(null)}>

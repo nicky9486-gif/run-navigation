@@ -28,14 +28,17 @@ export function Admin() {
     }
   }, [status, isAnonymous])
 
-  if (admin === null) {
+  // 로그인 연결 자체가 실패하면 확인할 수 없으니 관리자가 아닌 것으로 본다 (권한 확인 중에 멈추지 않게)
+  const allowed = status === 'error' ? false : admin
+
+  if (allowed === null) {
     return (
       <Shell>
         <div className={styles.skeleton} aria-busy="true" aria-label="권한 확인 중" />
       </Shell>
     )
   }
-  if (!admin) {
+  if (!allowed) {
     return (
       <Shell>
         <p className={styles.notice}>관리자만 볼 수 있는 페이지예요.</p>

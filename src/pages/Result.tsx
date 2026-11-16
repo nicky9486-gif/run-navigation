@@ -59,7 +59,7 @@ export function Result() {
   return (
     <div className={auth.page}>
       <main className={auth.main}>
-        <h1 className={auth.title}>{rec.route_name}번 버스 탔나요?</h1>
+        <h1 className={`${auth.title} ${styles.center} ${styles.bigTitle}`}>{rec.route_name}번 버스 탔나요?</h1>
 
         <section className={auth.card} aria-labelledby="this-run">
           <h2 id="this-run" className={auth.cardTitle}>

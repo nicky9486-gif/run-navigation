@@ -9,8 +9,9 @@
 
 .legend {
   padding: 0 4px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .section > .legend {
@@ -33,14 +34,13 @@
   justify-content: center;
   gap: 2px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 14px;
   cursor: pointer;
 }
 
 .level:has(input:checked) {
   border: 2px solid var(--color-primary);
-  background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: 700;
 }
@@ -59,12 +59,12 @@
 
 .calc {
   margin: 0;
-  padding: 14px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius);
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .row {
@@ -76,24 +76,24 @@
 .rowLabel {
   width: 52px;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-muted);
 }
 
 .inputs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 14px;
-  color: #374151;
+  color: var(--color-muted);
 }
 
 .num {
   width: 64px;
-  height: 44px;
+  height: 48px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0 10px;
+  border-radius: 12px;
+  padding: 0 12px;
   font-size: 16px;
   text-align: right;
   color: var(--color-text);
@@ -112,10 +112,10 @@
 
 .warn {
   margin: 0;
-  padding: 10px;
-  border-radius: 8px;
-  background: #fff7ed;
-  color: #7c2d12;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-muted);
   font-size: 12px;
 }
 
@@ -132,16 +132,15 @@
   align-items: center;
   padding: 0 16px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 12px;
   font-size: 14px;
   cursor: pointer;
 }
 
 .choice:has(input:checked) {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: 700;
+  border: 2px solid var(--color-primary);
 }
 
 .choice:has(input:focus-visible) {
@@ -155,8 +154,8 @@
 
 .success {
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
   background: #f0fdf4;
   color: #166534;
   font-size: 14px;
@@ -164,7 +163,7 @@
 
 .summary {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--color-text);
 }
 

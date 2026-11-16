@@ -62,7 +62,7 @@ export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {
     <div className={`${auth.page} ${styles.withMap}`}>
       <BackHeader />
       <main className={auth.main}>
-        <h1 className={auth.title}>
+        <h1 className={styles.routeTitle}>
           {route.origin.name} → {route.dest.name}
         </h1>
         <RouteTabs current={tab} query={params.toString()} />
@@ -98,14 +98,17 @@ export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {
 
         {result && (
           <>
-            <KakaoMap
-              label={`${route.origin.name}에서 ${route.dest.name}까지 ${formatDistance(result.distanceM)} 경로`}
-              markers={[
-                { lat: route.origin.lat, lng: route.origin.lng, title: route.origin.name },
-                { lat: route.dest.lat, lng: route.dest.lng, title: route.dest.name },
-              ]}
-              lines={[{ points: result.path, color: '#1d4ed8' }]}
-            />
+            <div className={styles.mapBleed}>
+              <KakaoMap
+                label={`${route.origin.name}에서 ${route.dest.name}까지 ${formatDistance(result.distanceM)} 경로`}
+                markers={[
+                  { lat: route.origin.lat, lng: route.origin.lng, title: route.origin.name },
+                  { lat: route.dest.lat, lng: route.dest.lng, title: route.dest.name },
+                ]}
+                lines={[{ points: result.path, color: '#1d4ed8' }]}
+                height={240}
+              />
+            </div>
             {tab === 'walk' ? <WalkSummary result={result} /> : <RunSummary result={result} userId={user?.id ?? null} route={route} />}
           </>
         )}
@@ -119,11 +122,11 @@ function WalkSummary({ result }: { result: WalkResult }) {
   const [openedAt] = useState(() => Date.now())
   const arrival = new Date(openedAt + result.timeSec * 1000).toISOString()
   return (
-    <section className={styles.baseline} aria-labelledby="walk-title">
+    <section className={styles.summary} aria-labelledby="walk-title">
       <h2 id="walk-title" className={styles.baselineTitle}>
         도보 예상 시간
       </h2>
-      <p className={styles.big}>{formatDuration(result.timeSec)}</p>
+      <p className={styles.countdownValue}>{formatDuration(result.timeSec)}</p>
       <p className={styles.muted}>
         {formatDistance(result.distanceM)} · 도착 <time dateTime={arrival}>{formatClock(arrival)}</time> · 횡단보도 {result.crosswalkCount}개
       </p>
@@ -161,7 +164,7 @@ function RunSummary({ result, userId, route }: RunProps) {
 
   return (
     <>
-      <section className={styles.baseline} aria-labelledby="run-title">
+      <section className={styles.summary} aria-labelledby="run-title">
         <h2 id="run-title" className={styles.baselineTitle}>
           러닝 예상 시간
         </h2>
@@ -236,7 +239,7 @@ function TargetTime({ result, normal, sprint, route }: TargetProps) {
   }
 
   const describe = (late: number, label: string) =>
-    late > 0 ? `${label}면 ${Math.ceil(late / 60)}분 늦어요` : `${label}면 ${Math.floor(-late / 60)}분 일찍 도착해요`
+    late > 0 ? `${label} ${Math.ceil(late / 60)}분 늦어요` : `${label} ${Math.floor(-late / 60)}분 일찍 도착해요`
 
   return (
     <form className={styles.baseline} onSubmit={onSubmit} aria-labelledby="target-title">
@@ -261,8 +264,8 @@ function TargetTime({ result, normal, sprint, route }: TargetProps) {
         <div role="status">
           <p className={styles.big}>{answer.required ? `필요 페이스 ${formatPace(answer.required)}/km` : '시간이 너무 부족해요'}</p>
           <p className={styles.muted}>
-            {describe(answer.lateNormal, '평소 페이스')}
-            {answer.lateSprint !== null && ` · ${describe(answer.lateSprint, '전력')}`}
+            {describe(answer.lateNormal, '평소 페이스면')}
+            {answer.lateSprint !== null && ` · ${describe(answer.lateSprint, '전력이면')}`}
           </p>
         </div>
       )}

@@ -46,9 +46,9 @@ export function RecommendationCard({ rec, mode, busy, onMode, onRun, onRefresh }
             ? '버스가 너무 곧 와서 어떤 페이스로도 닿기 어려워요.'
             : rec.required_pace_sec >= rec.judge_pace_sec
               ? '뛰면 탈 수는 있지만 기존 경로보다 빨리 도착하지 않아요.'
-              : `필요 페이스 ${formatPace(rec.required_pace_sec)}/km가 내 ${MODE_LABEL[mode]}(${formatPace(rec.judge_pace_sec)})보다 빨라요.`}
+              : `필요 페이스 ${formatPace(rec.required_pace_sec)}/km가 내 ${MODE_LABEL[mode]}(${formatPace(rec.judge_pace_sec)})보다 빨라요.`}{' '}
+          아래 대중교통 경로를 이용하세요.
         </p>
-        <p className={styles.muted}>기존 경로를 그대로 이용하세요.</p>
         {toggle}
       </section>
     )
@@ -57,15 +57,22 @@ export function RecommendationCard({ rec, mode, busy, onMode, onRun, onRefresh }
   return (
     <article className={styles.card} aria-labelledby="rec-title">
       <h2 id="rec-title" className={styles.cardTitle}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+        {/* 달리는 사람 (로고의 러너와 같은 모양) */}
+        <svg width="22" height="22" viewBox="18 12 24 30" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="34" cy="16.6" r="2.6" fill="currentColor" stroke="none" />
+          <path d="M31.5 21.5 28.4 30.6M30.6 23.8 36 26.6 39.4 24.2M30.2 24.4 25.4 26.2 23.6 30M28.4 30.6 33.6 33.6 35.8 39.2M28.4 30.6 25.8 35.8 21.2 36.2" />
         </svg>
         뛰면 더 빨라요
       </h2>
-      <p className={styles.route}>
-        {stop} {formatDistance(rec.run_distance_m)} · <strong>{rec.route_name}번</strong>{' '}
-        <time dateTime={rec.bus_arrival_at}>{passed ? '도착했을 수 있어요' : `${formatCountdown(left ?? 0)} 후`}</time>
-      </p>
+      {/* 뛰어갈 정류장과 버스가 몇 분 뒤에 오는지를 가장 크게 */}
+      <div className={styles.hero}>
+        <p className={styles.heroStop}>
+          {stop} <span className={styles.heroMeta}>{formatDistance(rec.run_distance_m)}</span>
+        </p>
+        <p className={styles.heroBus}>
+          {rec.route_name}번 <time dateTime={rec.bus_arrival_at}>{passed ? '도착했을 수 있어요' : `${formatCountdown(left ?? 0)} 후`}</time>
+        </p>
+      </div>
       <dl className={styles.metrics}>
         <div className={styles.metric}>
           <dt>필요 페이스</dt>

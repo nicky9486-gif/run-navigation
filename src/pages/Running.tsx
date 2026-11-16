@@ -62,12 +62,12 @@ export function Running() {
 
         {state.status === 'ready' && state.trip && (
           <>
-            <div className={auth.intro}>
-              <h1 className={auth.title}>{state.recommendation.bus_stops?.name ?? ''} 정류장으로 뛰는 중</h1>
-              <p className={auth.sub}>
-                <Link to="/">그만두기</Link>
-              </p>
+            <div className={styles.quitBar}>
+              <Link to="/" className={styles.quit}>
+                그만두기
+              </Link>
             </div>
+            <h1 className={`${auth.title} ${styles.center} ${styles.bigTitle}`}>{state.recommendation.bus_stops?.name ?? ''} 정류장으로 뛰는 중</h1>
             <section className={styles.countdown} aria-labelledby="bus-left">
               <h2 id="bus-left" className={styles.baselineTitle}>
                 {state.recommendation.route_name}번 도착까지

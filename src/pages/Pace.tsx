@@ -37,7 +37,8 @@ export function Pace() {
           </div>
         )}
 
-        {status === 'ready' && isAnonymous && (
+        {/* 익명이거나 로그인 연결 자체가 실패했으면(카카오·구글 로그인은 가능) 로그인 안내 */}
+        {(status === 'error' || (status === 'ready' && isAnonymous)) && (
           <section className={auth.card} aria-labelledby="pace-guest">
             <h2 id="pace-guest" className={auth.cardTitle}>
               로그인하면 내 페이스를 저장할 수 있어요
