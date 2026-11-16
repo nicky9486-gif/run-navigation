@@ -61,7 +61,11 @@ export function Home() {
     <div className={`${styles.page} ${transit.withMap}`}>
       <link rel="canonical" href="https://run-navigation.vercel.app/" />
       <header className={styles.header}>
-        <h1 className={styles.brand}>Run-Navigation</h1>
+        <h1 className={styles.brand}>
+          {/* 이름이 바로 옆에 있어 아이콘은 장식(alt 비움) */}
+          <img className={styles.brandIcon} src="/favicon.svg" alt="" width={36} height={36} />
+          Run-Navigation
+        </h1>
         {auth.status === 'loading' ? (
           <span className={styles.accountSkeleton} aria-hidden="true" />
         ) : auth.isAnonymous ? (
