@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { BackHeader } from '../components/BackHeader'
-import { KakaoMap, type MapMarker } from '../components/KakaoMap'
+import { KakaoMap, type MapLine, type MapMarker } from '../components/KakaoMap'
 import { RecommendationCard } from '../components/RecommendationCard'
 import { RouteTabs } from '../components/RouteTabs'
 import { TransitRoutes } from '../components/TransitRoutes'
+import { boardingStops, routeLines } from '../lib/routeMap'
 import { readRoute } from '../lib/routeParams'
 import { RecommendError, requestRecommendation, startRun, type JudgeMode, type RecommendResult } from '../recommend/api'
 import auth from '../styles/Auth.module.css'
@@ -34,6 +35,8 @@ export function Transit() {
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [runError, setRunError] = useState<string | null>(null)
+  // 목록에서 고른 대중교통 경로 (없으면 지도에 추천 정류장까지 뛰는 길을 그린다)
+  const [picked, setPicked] = useState<number | null>(null)
 
   const key = input?.k
   useEffect(() => {
@@ -97,17 +100,44 @@ export function Transit() {
     next.set('k', crypto.randomUUID())
     setOutcomes({})
     setMode('normal')
+    setPicked(null)
     navigate(`/transit?${next}`, { replace: true })
   }
 
   const withRoutes = Object.values(outcomes).find((o) => o?.status === 'ready' && o.result.routes?.length)
   const routes = withRoutes?.status === 'ready' ? (withRoutes.result.routes ?? []) : []
-  const stop = current?.status === 'ready' ? current.result.recommendation?.bus_stops : null
-  const markers: MapMarker[] = [
+  const rec = current?.status === 'ready' ? current.result.recommendation : null
+  const stop = rec?.bus_stops
+  const runPath = current?.status === 'ready' ? (current.result.runPath ?? []) : []
+  const pickedRoute = picked === null ? null : routes[picked]
+  const ends: MapMarker[] = [
     { lat: input.origin.lat, lng: input.origin.lng, title: input.originName },
-    ...(stop?.lat && stop.lng ? [{ lat: stop.lat, lng: stop.lng, title: stop.name }] : []),
     { lat: input.dest.lat, lng: input.dest.lng, title: input.dest.name },
   ]
+  let markers: MapMarker[]
+  let lines: MapLine[]
+  let mapLabel: string
+  if (pickedRoute) {
+    markers = [...ends, ...boardingStops(pickedRoute)]
+    lines = routeLines(pickedRoute, [input.origin.lng, input.origin.lat], [input.dest.lng, input.dest.lat])
+    mapLabel = `고른 대중교통 경로: ${pickedRoute.legs
+      .filter((l) => l.type !== 'WALK')
+      .map((l) => `${l.from}에서 ${l.names.join(', ')}`)
+      .join(', ')}`
+  } else {
+    // 더 빠른 버스가 있으면 그 정류장을 빨간 큰 핀으로, 뛰는 길은 주황 선으로
+    markers = [...ends, ...(rec && stop?.lat && stop.lng ? [{ lat: stop.lat, lng: stop.lng, title: `${stop.name} (${rec.route_name}번)`, highlight: rec.is_recommended }] : [])]
+    lines = runPath.length > 1 ? [{ points: runPath, color: '#f97316' }] : []
+    mapLabel = `출발지와 도착지${rec && stop ? `, ${rec.is_recommended ? '뛰어서 탈 추천 정류장' : '가장 가까웠던 후보 정류장'}(${stop.name})까지 뛰는 길` : ''}`
+  }
+
+  function pick(index: number | null) {
+    setPicked(index)
+    // 휴대폰에서는 지도가 위에 있어 경로를 고르면 지도로 올려 보여준다 (컴퓨터는 지도가 옆에 고정)
+    if (index !== null && window.matchMedia('(max-width: 1023px)').matches) {
+      document.getElementById('route-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   return (
     <div className={`${auth.page} ${styles.withMap}`}>
@@ -117,7 +147,14 @@ export function Transit() {
           {input.originName} → {input.dest.name}
         </h1>
         <RouteTabs current="transit" query={params.toString()} />
-        <KakaoMap label={`출발지, ${stop ? `추천 정류장 ${stop.name}, ` : ''}도착지 위치`} markers={markers} />
+        <div id="route-map">
+          <KakaoMap label={mapLabel} markers={markers} lines={lines} height={240} />
+          {pickedRoute && (
+            <button type="button" className={styles.linkButton} onClick={() => setPicked(null)}>
+              {rec ? '추천 정류장 다시 보기' : '경로 선택 해제'}
+            </button>
+          )}
+        </div>
 
         {runError && (
           <p role="alert" className={styles.alert}>
@@ -196,7 +233,7 @@ export function Transit() {
           />
         )}
 
-        <TransitRoutes routes={routes} />
+        <TransitRoutes routes={routes} selected={picked} onSelect={pick} />
       </main>
     </div>
   )

@@ -46,6 +46,8 @@ export interface RecommendResult {
   reason?: 'no_bus_candidates' | 'no_live_arrivals'
   /** 카카오 대중교통 경로 목록 (빠른 순) */
   routes?: RouteOption[]
+  /** 출발지 → 추천(또는 가장 아까운) 정류장 도보 경로 [경도, 위도] */
+  runPath?: [number, number][]
 }
 
 /** 서버가 돌려준 에러 코드(unauthorized, sprint_pace_missing, upstream_error …)를 그대로 담는다 */
@@ -71,6 +73,19 @@ export async function requestRecommendation(input: RecommendInput): Promise<Reco
   }
   if (!data) throw new RecommendError('unknown')
   return data
+}
+
+export interface LiveArrival {
+  routeName: string
+  /** 도착까지 초. null이면 운행 정보 없음 */
+  predictSec: number | null
+}
+
+/** 정류장의 해당 노선들 실시간 도착 (경기도 정류장만, 서울 정류장은 빈 목록) */
+export async function requestArrivals(stop: { name: string; lat: number; lng: number }, routeNames: string[]): Promise<LiveArrival[]> {
+  const { data, error } = await supabase.functions.invoke<{ arrivals: LiveArrival[] }>('arrival', { body: { stop, routeNames } })
+  if (error || !data) throw new RecommendError('arrival_failed')
+  return data.arrivals
 }
 
 const SELECT = '*, bus_stops(name, lat, lng)'

@@ -40,8 +40,17 @@ export interface KakaoNamespace {
     LatLng: new (lat: number, lng: number) => unknown
     LatLngBounds: new () => KakaoLatLngBounds
     Map: new (container: HTMLElement, options: { center: unknown; level: number }) => KakaoMapInstance
-    Marker: new (options: { map: KakaoMapInstance; position: unknown; title?: string }) => KakaoOverlay
-    Polyline: new (options: { map: KakaoMapInstance; path: unknown[]; strokeWeight: number; strokeColor: string; strokeOpacity: number }) => KakaoOverlay
+    Size: new (width: number, height: number) => unknown
+    MarkerImage: new (src: string, size: unknown) => unknown
+    Marker: new (options: { map: KakaoMapInstance; position: unknown; title?: string; image?: unknown; zIndex?: number }) => KakaoOverlay
+    Polyline: new (options: {
+      map: KakaoMapInstance
+      path: unknown[]
+      strokeWeight: number
+      strokeColor: string
+      strokeOpacity: number
+      strokeStyle?: 'solid' | 'shortdash'
+    }) => KakaoOverlay
     services: KakaoServices
   }
 }

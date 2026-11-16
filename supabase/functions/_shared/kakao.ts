@@ -41,6 +41,8 @@ export interface RouteLeg {
   to: string
   sec: number
   stopCount: number
+  /** 지도에 그릴 선 [경도, 위도] (구간당 최대 40점) */
+  path: Point[]
 }
 
 /** 화면에 보여줄 대중교통 경로 하나 */
@@ -59,6 +61,9 @@ export interface TransitSummary {
   /** 소요시간 순 경로 목록 */
   options: RouteOption[]
 }
+
+// 경로 15개 × 구간마다 선을 보내므로 응답이 커지지 않게 구간당 점 수를 줄인다
+const LEG_PATH_POINTS = 40
 
 const LEG_TYPE: Record<string, RouteLeg['type']> = { BUS: 'BUS', SUBWAY: 'SUBWAY', WALKING: 'WALK' }
 
@@ -80,6 +85,7 @@ function toOption(route: KakaoRoute): RouteOption | null {
       to: stops.at(-1)?.name ?? '',
       sec: p.time ?? 0,
       stopCount: Math.max(stops.length - 1, 0),
+      path: thinPath(step.path?.points ?? [], LEG_PATH_POINTS),
     }]
   })
   return {

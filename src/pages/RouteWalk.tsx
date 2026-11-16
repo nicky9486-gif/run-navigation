@@ -104,7 +104,7 @@ export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {
                 { lat: route.origin.lat, lng: route.origin.lng, title: route.origin.name },
                 { lat: route.dest.lat, lng: route.dest.lng, title: route.dest.name },
               ]}
-              path={result.path}
+              lines={[{ points: result.path, color: '#1d4ed8' }]}
             />
             {tab === 'walk' ? <WalkSummary result={result} /> : <RunSummary result={result} userId={user?.id ?? null} route={route} />}
           </>
@@ -207,8 +207,14 @@ interface TargetProps {
 
 type TargetAnswer = { required: number | null; lateNormal: number; lateSprint: number | null }
 
+/** 지금부터 30분 뒤 'HH:MM'. 빈 시각 칸은 폰에서 폭이 0처럼 보여서 기본값을 넣어 둔다 */
+function inThirtyMinutes(): string {
+  const d = new Date(Date.now() + 30 * 60_000)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 function TargetTime({ result, normal, sprint, route }: TargetProps) {
-  const [time, setTime] = useState('')
+  const [time, setTime] = useState(inThirtyMinutes)
   const [answer, setAnswer] = useState<TargetAnswer | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -242,7 +248,7 @@ function TargetTime({ result, normal, sprint, route }: TargetProps) {
           <span className={styles.fieldLabel}>도착하고 싶은 시각</span>
           <input className={styles.input} type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
-        <button type="submit" className={auth.secondary}>
+        <button type="submit" className={styles.targetButton}>
           계산
         </button>
       </div>

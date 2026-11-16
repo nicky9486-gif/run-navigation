@@ -144,7 +144,11 @@ Deno.serve(async (req) => {
 
     const cached = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).maybeSingle()
     // 경로 목록은 저장하지 않으므로 다시 불러올 때는 카카오 경로만 새로 받는다
-    if (cached.data) return json(200, { searchId, cached: true, recommendation: cached.data, routes: parseTransit(await kakaoTransit(body.origin, body.dest)).options })
+    if (cached.data) {
+      const stop = cached.data.bus_stops as { lat: number; lng: number } | null
+      const [transitBody, walkBody] = await Promise.all([kakaoTransit(body.origin, body.dest), stop ? kakaoWalk(body.origin, [stop.lng, stop.lat]) : null])
+      return json(200, { searchId, cached: true, recommendation: cached.data, routes: parseTransit(transitBody).options, runPath: parseWalk(walkBody)?.path ?? [] })
+    }
 
     const pace = await loadJudgePace(db, userId, body.judgeMode)
     if (!pace) return fail(409, 'sprint_pace_missing', 'save a sprint pace first')
@@ -154,7 +158,7 @@ Deno.serve(async (req) => {
     const baselineArrivalMs = transit.baselineSec === null ? null : startedMs + transit.baselineSec * 1000
     const candidates = await collectCandidates(body.origin, body.dest, transit.busLegs)
 
-    const evaluated: (Candidate & Judgement & { distanceM: number; busArrivalMs: number; recommendedArrivalMs: number; crosswalkCount: number })[] = []
+    const evaluated: (Candidate & Judgement & { distanceM: number; busArrivalMs: number; recommendedArrivalMs: number; crosswalkCount: number; runPath: Point[] })[] = []
     for (const c of candidates) {
       const predictSec = await predictAt(c)
       if (predictSec === null) continue
@@ -167,7 +171,7 @@ Deno.serve(async (req) => {
         : // 정류장 비율은 이 버스 구간에만 적용한다. 갈아탄 뒤 구간(예: 7000 → 우만동4단지 → 1007)은 줄지 않는다
           c.leg.afterBoardingSec - c.leg.rideSec + Math.round(c.leg.rideSec * rideFraction(c.boardSeq, c.station.seq, c.alightSeq))
       const recommendedArrivalMs = busArrivalMs + afterBoardingSec * 1000
-      evaluated.push({ ...c, ...j, distanceM: walk.distanceM, crosswalkCount: walk.crosswalkCount, busArrivalMs, recommendedArrivalMs })
+      evaluated.push({ ...c, ...j, distanceM: walk.distanceM, crosswalkCount: walk.crosswalkCount, busArrivalMs, recommendedArrivalMs, runPath: walk.path })
     }
 
     const picked = chooseBest(evaluated, baselineArrivalMs)
@@ -216,10 +220,10 @@ Deno.serve(async (req) => {
     if (saved.error?.code === '23505') {
       // 같은 검색·같은 모드를 동시에 계산한 요청이 먼저 저장했다 → 그 결과를 쓴다
       const again = await db.from('recommendations').select(SELECT).eq('search_id', searchId).eq('judge_mode', body.judgeMode).single()
-      return json(200, { searchId, cached: true, recommendation: again.data, routes })
+      return json(200, { searchId, cached: true, recommendation: again.data, routes, runPath: best.runPath })
     }
     if (saved.error) throw saved.error
-    return json(200, { searchId, cached: false, recommendation: saved.data, routes, evaluatedCount: evaluated.length })
+    return json(200, { searchId, cached: false, recommendation: saved.data, routes, runPath: best.runPath, evaluatedCount: evaluated.length })
   } catch (e) {
     if (e instanceof UpstreamError) return fail(502, 'upstream_error', e.message)
     console.error(e)
