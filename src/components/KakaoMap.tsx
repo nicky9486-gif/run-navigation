@@ -23,7 +23,10 @@ interface Props {
   label: string
   markers: MapMarker[]
   lines?: MapLine[]
-  height?: number
+  /** px 숫자 또는 CSS 값 (예: max(45vh, 300px)) */
+  height?: number | string
+  /** 화면마다 다른 모양(모서리 등)을 덧씌울 때 */
+  className?: string
 }
 
 // 강조 핀: 기본 마커와 확실히 구분되게 빨간색·조금 더 크게
@@ -34,7 +37,7 @@ const HIGHLIGHT_PIN =
   )
 
 /** 화면이 그려진 뒤에 SDK를 불러와 마커와 경로 선을 그린다. 내용이 바뀌면 다시 그린다 */
-export function KakaoMap({ label, markers, lines, height = 200 }: Props) {
+export function KakaoMap({ label, markers, lines, height = 200, className }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   const signature = JSON.stringify({ markers, lines })
@@ -84,7 +87,7 @@ export function KakaoMap({ label, markers, lines, height = 200 }: Props) {
   }, [signature])
 
   return (
-    <div className={styles.map} style={{ height }} role="img" aria-label={label}>
+    <div className={className ? `${styles.map} ${className}` : styles.map} style={{ height }} role="img" aria-label={label}>
       {failed ? <p className={styles.mapFallback}>지도를 불러오지 못했어요</p> : <div ref={ref} className={styles.mapCanvas} />}
     </div>
   )

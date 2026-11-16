@@ -63,12 +63,11 @@ export function Home() {
       <header className={styles.header}>
         <h1 className={styles.brand}>
           {/* 이름이 바로 옆에 있어 아이콘은 장식(alt 비움) */}
-          <img className={styles.brandIcon} src="/favicon.svg" alt="" width={36} height={36} />
+          <img className={styles.brandIcon} src="/favicon.svg" alt="" width={24} height={24} />
           Run-Navigation
         </h1>
-        {auth.status === 'loading' ? (
-          <span className={styles.accountSkeleton} aria-hidden="true" />
-        ) : auth.isAnonymous ? (
+        {/* 불러오는 동안은 비워 둔다 (헤더 높이는 48px 고정이라 화면이 밀리지 않는다) */}
+        {auth.status === 'loading' ? null : auth.isAnonymous ? (
           <Link to="/login" className={styles.account}>
             로그인
           </Link>
@@ -79,7 +78,7 @@ export function Home() {
         )}
       </header>
       <main className={styles.main}>
-        <form ref={formRef} className={transit.searchForm} onSubmit={onSubmit} aria-labelledby="search-title">
+        <form ref={formRef} className={styles.form} onSubmit={onSubmit} aria-labelledby="search-title">
           <h2 id="search-title" className="visually-hidden">
             길찾기
           </h2>
@@ -88,28 +87,33 @@ export function Home() {
               {error}
             </p>
           )}
-          {useCurrent ? (
-            <div className={transit.field}>
-              <span className={transit.fieldLabel}>출발</span>
-              <div className={transit.chosen}>
-                <strong>현재 위치</strong>
-                <button type="button" className={transit.linkButton} onClick={() => setUseCurrent(false)}>
-                  출발지 검색
+          <div className={styles.routeBox}>
+            {useCurrent ? (
+              <div className={styles.row} role="group" aria-label="출발">
+                <span className={styles.dotOrigin} aria-hidden="true" />
+                <span className={styles.rowText}>
+                  <span className={styles.placeName}>현재 위치</span>
+                </span>
+                <button type="button" className={styles.change} onClick={() => setUseCurrent(false)}>
+                  변경
                 </button>
               </div>
-            </div>
-          ) : (
-            <PlaceSearch label="출발" value={origin} onChange={setOrigin} placeholder="출발지 검색" autoFocus={focusOrigin} />
-          )}
-          <PlaceSearch label="도착" value={dest} onChange={setDest} near={origin ?? undefined} placeholder="목적지 검색 (예: 수원역)" />
-          <button type="submit" className={transit.primary} disabled={pending}>
+            ) : (
+              <PlaceSearch label="출발" dot="origin" value={origin} onChange={setOrigin} placeholder="출발지 검색" autoFocus={focusOrigin} />
+            )}
+            <div className={styles.rowDivider} aria-hidden="true" />
+            <PlaceSearch label="도착" dot="dest" value={dest} onChange={setDest} near={origin ?? undefined} placeholder="어디까지 뛸까요? (예: 수원역)" />
+          </div>
+          <button type="submit" className={styles.primary} disabled={pending}>
             {pending ? '위치 확인 중…' : '길찾기'}
           </button>
         </form>
         <HomeMap />
         <RecentSearches disabled={pending} onPick={(place) => void go(place)} />
         <section className={styles.faq} aria-labelledby="faq-title">
-          <h2 id="faq-title">자주 묻는 질문</h2>
+          <h2 id="faq-title" className={styles.sectionTitle}>
+            자주 묻는 질문
+          </h2>
           {FAQ.map(({ q, a }) => (
             <details key={q}>
               <summary>{q}</summary>

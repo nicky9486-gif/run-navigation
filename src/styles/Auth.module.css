@@ -56,29 +56,70 @@
 .socialStack {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
+/* 카카오·구글 버튼: 같은 폭(폼 폭 전체)·같은 높이 48px·같은 모서리 12px */
 .brandButton {
-  display: block;
-  max-width: 100%;
-  padding: 0;
+  position: relative;
+  width: 100%;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 48px;
   border: 0;
-  border-radius: 6px;
-  background: none;
-  line-height: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
   cursor: pointer;
-}
-
-.brandButton img {
-  max-width: 100%;
-  height: auto;
 }
 
 .brandButton:disabled {
   cursor: progress;
   opacity: 0.6;
+}
+
+/* 로고는 왼쪽 고정, 문구는 가운데 (두 버튼 모양을 같게) */
+.brandLogo,
+.googleLogo {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+}
+
+.kakao {
+  background: #fee500;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.kakao:hover {
+  background: #f5dc00;
+}
+
+.google {
+  border: 1px solid #747775;
+  background: #ffffff;
+  color: #1f1f1f;
+}
+
+.google:hover {
+  background: #f8f9fa;
+}
+
+.googleLogo {
+  overflow: hidden;
+}
+
+.googleLogo img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: -10px;
 }
 
 .divider {

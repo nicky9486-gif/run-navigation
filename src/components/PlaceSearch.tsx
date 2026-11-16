@@ -1,9 +1,12 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { searchPlaces, type Place } from '../lib/kakaoMaps'
-import styles from '../styles/Transit.module.css'
+import styles from '../styles/Home.module.css'
 
 interface Props {
+  /** 화면에는 보이지 않고 스크린리더가 읽는 이름 (출발·도착) */
   label: string
+  /** 줄 왼쪽 표시: 출발은 파란 테두리 원, 도착은 검정 원 */
+  dot: 'origin' | 'dest'
   value: Place | null
   onChange: (place: Place | null) => void
   near?: { lat: number; lng: number }
@@ -13,8 +16,8 @@ interface Props {
 
 type Results = { query: string; places: Place[] } | { query: string; error: string }
 
-export function PlaceSearch({ label, value, onChange, near, placeholder, autoFocus }: Props) {
-  const id = useId()
+/** 출발/도착 상자의 한 줄(48px). 고른 뒤에도 높이는 같고, 검색 결과는 상자 아래로 겹쳐 펼친다 */
+export function PlaceSearch({ label, dot, value, onChange, near, placeholder, autoFocus }: Props) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Results | null>(null)
   const trimmed = query.trim()
@@ -34,34 +37,33 @@ export function PlaceSearch({ label, value, onChange, near, placeholder, autoFoc
     }
   }, [trimmed, value, near])
 
+  const mark = <span className={dot === 'origin' ? styles.dotOrigin : styles.dotDest} aria-hidden="true" />
+
   if (value) {
     return (
-      <div className={styles.field}>
-        <span className={styles.fieldLabel}>{label}</span>
-        <div className={styles.chosen}>
-          <span>
-            <strong>{value.name}</strong>
-            <span className={styles.muted}> {value.address}</span>
-          </span>
-          <button type="button" className={styles.linkButton} onClick={() => onChange(null)}>
-            바꾸기
-          </button>
-        </div>
+      <div className={styles.row} role="group" aria-label={label}>
+        {mark}
+        <span className={styles.rowText}>
+          <span className={styles.placeName}>{value.name}</span>
+          {value.address && <span className={styles.placeAddress}>{value.address}</span>}
+        </span>
+        <button type="button" className={styles.change} onClick={() => onChange(null)}>
+          변경
+        </button>
       </div>
     )
   }
 
   const current = results && results.query === trimmed ? results : null
   const searching = trimmed.length >= 2 && !current
+  const open = searching || current !== null
   return (
-    <div className={styles.field}>
-      <label className={styles.fieldLabel} htmlFor={id}>
-        {label}
-      </label>
+    <div className={styles.row}>
+      {mark}
       <input
-        id={id}
-        className={styles.input}
+        className={styles.rowInput}
         type="search"
+        aria-label={label}
         value={query}
         placeholder={placeholder}
         autoComplete="off"
@@ -69,17 +71,17 @@ export function PlaceSearch({ label, value, onChange, near, placeholder, autoFoc
         autoFocus={autoFocus}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <div aria-live="polite">
-        {searching && <p className={styles.muted}>검색 중…</p>}
-        {current && 'error' in current && <p className={styles.errorText}>{current.error}</p>}
-        {current && 'places' in current && current.places.length === 0 && <p className={styles.muted}>검색 결과가 없어요.</p>}
+      <div className={open ? styles.dropdown : undefined} aria-live="polite">
+        {searching && <p className={styles.dropdownNote}>검색 중…</p>}
+        {current && 'error' in current && <p className={styles.dropdownError}>{current.error}</p>}
+        {current && 'places' in current && current.places.length === 0 && <p className={styles.dropdownNote}>검색 결과가 없어요.</p>}
         {current && 'places' in current && current.places.length > 0 && (
           <ul className={styles.results}>
             {current.places.map((p) => (
               <li key={p.id}>
                 <button type="button" className={styles.result} onClick={() => onChange(p)}>
-                  <strong>{p.name}</strong>
-                  <span className={styles.muted}>{p.address}</span>
+                  <span className={styles.placeName}>{p.name}</span>
+                  <span className={styles.placeAddress}>{p.address}</span>
                 </button>
               </li>
             ))}
