@@ -10,6 +10,7 @@ import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, t
 import { judge, type Judgement } from '../_shared/judge.ts'
 import { compareLive, liveEta, parseTransit, parseWalk, type BusLeg, type LiveRouteOption, type RouteOption } from '../_shared/kakao.ts'
 import { pickDefaultPace, type DefaultPaceRow, type Gender } from '../_shared/pace.ts'
+import { searchLimitReached } from '../_shared/rateLimit.ts'
 
 type Point = [number, number]
 type JudgeMode = 'normal' | 'sprint'
@@ -177,6 +178,8 @@ Deno.serve(async (req) => {
   if (typeof body === 'string') return fail(400, 'invalid_request', body)
 
   try {
+    // 외부 API를 부르기 전에 사용자별 호출 제한부터 본다
+    if (await searchLimitReached(db, userId)) return fail(429, 'rate_limited', 'too many requests, try again in a minute')
     const searchId = await searchFor(db, userId, body)
     if (!searchId) return fail(404, 'search_not_found', 'searchId does not belong to this user')
 

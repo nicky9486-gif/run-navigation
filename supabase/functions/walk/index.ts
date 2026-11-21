@@ -3,6 +3,7 @@
 import { kakaoWalk, UpstreamError } from '../_shared/clients.ts'
 import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest } from '../_shared/http.ts'
 import { parseWalk } from '../_shared/kakao.ts'
+import { searchLimitReached } from '../_shared/rateLimit.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -30,6 +31,8 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // 외부 API를 부르기 전에 사용자별 호출 제한부터 본다
+    if (await searchLimitReached(db, userId)) return fail(429, 'rate_limited', 'too many requests, try again in a minute')
     // 같은 요청 키로 다시 오면 검색 행은 새로 만들지 않는다 (결정 15)
     const searchId = await claimSearch(db, userId, route, mode, { target_arrival_at: target })
     const walk = parseWalk(await kakaoWalk(route.origin, route.dest))

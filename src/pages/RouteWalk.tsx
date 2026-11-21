@@ -19,6 +19,7 @@ type Outcome = { key: string; result?: WalkResult; code?: string }
 const ERROR_TEXT: Record<string, string> = {
   no_walk_route: '걸어서 갈 수 있는 경로가 없어요. 너무 먼 거리일 수 있어요.',
   upstream_error: '경로 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.',
+  rate_limited: '요청이 너무 많아요. 1분쯤 뒤에 다시 시도해 주세요.',
 }
 
 export function RouteWalk({ tab }: { tab: 'walk' | 'run' }) {

@@ -3,13 +3,17 @@
 import { ggArrivals, ggStationsAround, UpstreamError } from '../_shared/clients.ts'
 import { listFrom, matchStation, parseArrivals, parseStations } from '../_shared/gyeonggi.ts'
 import { authenticate, CORS, fail, json, readCoord } from '../_shared/http.ts'
+import { ARRIVAL_LIMITS, memoryLimiter } from '../_shared/rateLimit.ts'
 
 const MAX_ROUTE_NAMES = 12
+const limited = memoryLimiter(ARRIVAL_LIMITS)
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'POST only')
-  if (!(await authenticate(req))) return fail(401, 'unauthorized', 'sign in (anonymous is fine) first')
+  const auth = await authenticate(req)
+  if (!auth) return fail(401, 'unauthorized', 'sign in (anonymous is fine) first')
+  if (limited(auth.userId)) return fail(429, 'rate_limited', 'too many requests, try again in a minute')
 
   const raw = (await req.json().catch(() => null)) as { stop?: { name?: unknown }; routeNames?: unknown } | null
   const point = readCoord(raw?.stop)

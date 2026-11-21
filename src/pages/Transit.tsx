@@ -18,6 +18,7 @@ const ERROR_TEXT: Record<string, string> = {
   unauthorized: '로그인 정보를 확인하지 못했어요. 새로고침해 주세요.',
   invalid_request: '출발·도착 정보가 올바르지 않아요. 처음부터 다시 검색해 주세요.',
   upstream_error: '버스·경로 정보를 가져오지 못했어요. 잠시 후 다시 시도해 주세요.',
+  rate_limited: '요청이 너무 많아요. 1분쯤 뒤에 다시 시도해 주세요.',
 }
 const REASON_TEXT = {
   no_bus_candidates: '이 경로에는 추천할 경기도 버스가 없어요. 지하철이나 서울 버스만 있는 경로일 수 있어요.',
