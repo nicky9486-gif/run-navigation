@@ -4,6 +4,7 @@ import { isAdmin } from '../admin/kpi'
 import { useAuth } from '../auth/AuthContext'
 import { signOut } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
+import { DeleteAccount, PasswordChange } from '../components/AccountSettings'
 import { BackHeader } from '../components/BackHeader'
 import { formatPace, pickDefaultPace } from '../lib/pace'
 import { usePaceData } from '../pace/usePaceData'
@@ -172,6 +173,9 @@ export function Me() {
             </button>
           </section>
         )}
+
+        {auth.status === 'ready' && !auth.isAnonymous && providers.includes('email') && <PasswordChange />}
+        {auth.status === 'ready' && !auth.isAnonymous && <DeleteAccount />}
       </main>
     </div>
   )

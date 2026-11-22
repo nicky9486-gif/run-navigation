@@ -1,4 +1,4 @@
-import type { User } from '@supabase/supabase-js'
+import { FunctionsHttpError, type User } from '@supabase/supabase-js'
 import { initialCallbackError, supabase } from '../lib/supabase'
 import { captchaToken } from './captcha'
 import { callbackErrorMessage } from './errors'
@@ -93,6 +93,23 @@ export async function signUpWithEmail(nickname: string, email: string, password:
 export async function signInWithEmail(email: string, password: string): Promise<void> {
   const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: await captchaToken() } })
   if (error) throw error
+}
+
+/** 로그인한 상태에서 비밀번호 바꾸기 (메일 발송이 필요 없다. 비밀번호 찾기와 다름) */
+export async function changePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
+}
+
+/** 회원 탈퇴. 서버가 계정을 지운 뒤 이 브라우저의 세션도 정리한다(그 뒤 새 익명 세션이 자동으로 생긴다) */
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase.functions.invoke('delete-account', { body: {} })
+  if (error) {
+    const code = error instanceof FunctionsHttpError ? await error.context.json().then((b: { error?: string }) => b.error).catch(() => undefined) : undefined
+    throw Object.assign(new Error(code ?? 'delete_failed'), { code: code ?? 'delete_failed' })
+  }
+  // 서버에서 계정이 이미 지워져 토큰이 무효라 서버 로그아웃 대신 이 브라우저 세션만 지운다
+  await supabase.auth.signOut({ scope: 'local' })
 }
 
 export async function signOut(): Promise<void> {
