@@ -1,4 +1,5 @@
 import { BackHeader } from '../components/BackHeader'
+import { ContactLink } from '../components/ContactLink'
 import styles from '../styles/Auth.module.css'
 
 // 시행일과 문의처. 내용이 바뀌면 시행일을 함께 고친다
@@ -95,6 +96,9 @@ export function Privacy() {
             <h2>5. 문의</h2>
             <p>
               개인정보 보호 책임자: 김민규 · <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+            </p>
+            <p>
+              카카오톡 채널로도 문의할 수 있어요. <ContactLink />
             </p>
           </section>
         </article>

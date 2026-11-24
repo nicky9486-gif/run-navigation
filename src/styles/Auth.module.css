@@ -363,3 +363,21 @@
   display: flex;
   gap: 8px;
 }
+
+/* 내 정보 맨 아래 문의 링크 (글자 링크지만 손가락으로 누르기 쉽게 44px) */
+.contact {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.contact a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+}

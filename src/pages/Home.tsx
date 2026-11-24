@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { ContactLink } from '../components/ContactLink'
 import { HomeMap } from '../components/HomeMap'
 import { PlaceSearch } from '../components/PlaceSearch'
 import { RecentSearches } from '../components/RecentSearches'
@@ -123,7 +124,7 @@ export function Home() {
         </section>
       </main>
       <footer className={styles.footer}>
-        로그인 없이도 길찾기와 추천을 쓸 수 있어요 (기본 페이스 적용) · <Link to="/privacy">개인정보처리방침</Link>
+        로그인 없이도 길찾기와 추천을 쓸 수 있어요 (기본 페이스 적용) · <Link to="/privacy">개인정보처리방침</Link> · <ContactLink />
       </footer>
     </div>
   )

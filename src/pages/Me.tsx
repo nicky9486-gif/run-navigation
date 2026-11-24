@@ -6,6 +6,7 @@ import { signOut } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
 import { DeleteAccount, PasswordChange } from '../components/AccountSettings'
 import { BackHeader } from '../components/BackHeader'
+import { ContactLink } from '../components/ContactLink'
 import { formatPace, pickDefaultPace } from '../lib/pace'
 import { usePaceData } from '../pace/usePaceData'
 import styles from '../styles/Auth.module.css'
@@ -176,6 +177,11 @@ export function Me() {
 
         {auth.status === 'ready' && !auth.isAnonymous && providers.includes('email') && <PasswordChange />}
         {auth.status === 'ready' && !auth.isAnonymous && <DeleteAccount />}
+
+        {/* 로그인 여부와 상관없이 문의는 항상 열어 둔다 */}
+        <p className={styles.contact}>
+          궁금한 점이나 불편한 점이 있나요? <ContactLink />
+        </p>
       </main>
     </div>
   )
