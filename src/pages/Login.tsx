@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { signInWithEmail } from '../auth/authActions'
+import { prefetchCaptcha } from '../auth/captcha'
 import { authErrorMessage } from '../auth/errors'
 import { BackHeader } from '../components/BackHeader'
 import { SocialButtons } from '../components/SocialButtons'
@@ -12,6 +13,8 @@ export function Login() {
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => prefetchCaptcha(), [])
 
   if (auth.status === 'ready' && !auth.isAnonymous) return <Navigate to="/me" replace />
 

@@ -39,6 +39,33 @@ function load(): Promise<Turnstile> {
  * 보통은 화면에 아무것도 보이지 않고, Cloudflare가 확인이 더 필요하다고 볼 때만 오른쪽 아래에 확인 상자가 뜬다.
  */
 export async function captchaToken(): Promise<string> {
+  const early = prefetched
+  prefetched = null
+  if (early && Date.now() - early.at < PREFETCH_TTL_MS) {
+    try {
+      return await early.token
+    } catch {
+      // 미리 받기가 실패했으면 지금 다시 받는다
+    }
+  }
+  return solve()
+}
+
+// Turnstile 토큰은 300초 유효하고 한 번만 쓸 수 있다. 여유를 두고 4분까지만 미리 받은 것을 쓴다
+const PREFETCH_TTL_MS = 240_000
+let prefetched: { token: Promise<string>; at: number } | null = null
+
+/** 확인에 몇 초 걸리므로 로그인 화면을 여는 순간 미리 받아 두어, 버튼을 누른 뒤 기다리지 않게 한다 */
+export function prefetchCaptcha(): void {
+  if (prefetched && Date.now() - prefetched.at < PREFETCH_TTL_MS) return
+  const token = solve()
+  token.catch(() => {
+    if (prefetched?.token === token) prefetched = null
+  })
+  prefetched = { token, at: Date.now() }
+}
+
+async function solve(): Promise<string> {
   const turnstile = await load()
   return new Promise((resolve, reject) => {
     const box = document.createElement('div')
