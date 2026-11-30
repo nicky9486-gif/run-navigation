@@ -6,7 +6,7 @@ import { ggArrivalItem, ggArrivals, ggRouteStations, ggStationsAround, kakaoTran
 import { ALGO_VERSION, CANDIDATE_RADIUS_M, FINAL_WALK_SEC_PER_M, MAX_CANDIDATES, SAFETY_BUFFER_SEC } from '../_shared/config.ts'
 import { distanceM } from '../_shared/geo.ts'
 import { listFrom, matchStation, parseArrivals, parseRouteStations, parseStations, type Arrival, type RouteStation, type Station } from '../_shared/gyeonggi.ts'
-import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, type RouteRequest } from '../_shared/http.ts'
+import { authenticate, claimSearch, CORS, fail, json, parseRouteRequest, UUID, type RouteRequest, serve } from '../_shared/http.ts'
 import { judge, type Judgement } from '../_shared/judge.ts'
 import { compareLive, liveEta, parseTransit, parseWalk, type BusLeg, type LiveRouteOption, type RouteOption } from '../_shared/kakao.ts'
 import { pickDefaultPace, type DefaultPaceRow, type Gender } from '../_shared/pace.ts'
@@ -166,7 +166,7 @@ async function predictAt(c: Candidate): Promise<number | null> {
   return arrival?.predictSec ?? null
 }
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'POST only')
 
@@ -268,7 +268,11 @@ Deno.serve(async (req) => {
     if (saved.error) throw saved.error
     return json(200, { searchId, cached: false, recommendation: saved.data, routes, runPath: best.runPath, evaluatedCount: evaluated.length })
   } catch (e) {
-    if (e instanceof UpstreamError) return fail(502, 'upstream_error', e.message)
+    // 어느 외부 API가 어떻게 실패했는지는 서버 로그에만 남기고 사용자에게는 일반 문구만
+    if (e instanceof UpstreamError) {
+      console.error(e)
+      return fail(502, 'upstream_error', 'external route or bus API failed')
+    }
     console.error(e)
     return fail(500, 'internal_error', 'recommendation failed')
   }

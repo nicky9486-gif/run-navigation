@@ -2,9 +2,9 @@
 // POST {} (본인 계정만. 삭제 대상은 검증된 토큰의 사용자)
 // 지워지는 것: 계정·이메일(auth.users), 닉네임(profiles), 페이스·성별·출생연도(pace_profiles) — CASCADE
 // 남는 것: 검색·추천·탑승 기록은 user_id가 NULL이 되어 누구 것인지 알 수 없는 통계로 남는다 (ON DELETE SET NULL, 개인정보처리방침 2항)
-import { authenticate, CORS, fail, json } from '../_shared/http.ts'
+import { authenticate, CORS, fail, json, serve } from '../_shared/http.ts'
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'POST only')
 

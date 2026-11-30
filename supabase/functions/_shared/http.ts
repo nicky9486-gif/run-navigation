@@ -3,8 +3,26 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 
 type Point = [number, number]
 
+// 우리 웹앱 주소에서 온 브라우저 요청만 응답을 읽을 수 있다 (예전엔 * 로 모든 사이트 허용)
+export const ALLOWED_ORIGINS = ['https://run-navigation.vercel.app', 'http://localhost:5180', 'http://localhost:4180']
+
+/** 요청 Origin이 허용 목록에 있으면 그대로, 아니면 운영 주소(브라우저가 응답을 막는다) */
+export function allowOrigin(origin: string | null): string {
+  return origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+}
+
+/** Deno.serve 대신 쓴다. 모든 응답의 CORS 허용 주소를 요청 Origin 기준으로 바꾼다 */
+export function serve(handler: (req: Request) => Response | Promise<Response>) {
+  Deno.serve(async (req) => {
+    const res = await handler(req)
+    res.headers.set('Access-Control-Allow-Origin', allowOrigin(req.headers.get('Origin')))
+    res.headers.set('Vary', 'Origin')
+    return res
+  })
+}
+
 export const CORS = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0],
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
