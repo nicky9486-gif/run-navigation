@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   user_already_exists: '이미 가입된 이메일이에요. 로그인해 주세요.',
   weak_password: '비밀번호가 너무 약해요. 8자 이상으로 정해 주세요.',
   email_address_invalid: '이메일 주소를 확인해 주세요.',
-  validation_failed: '입력한 값을 확인해 주세요.',
+  validation_failed: '이메일 주소를 다시 확인해 주세요. 인증 메일을 보냈다면 스팸함에 있을 수도 있어요.',
   over_request_rate_limit: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
   anonymous_provider_disabled: '지금은 로그인 없이 쓸 수 없어요. 잠시 후 다시 시도해 주세요.',
   identity_already_exists: '이미 다른 계정에 연결된 계정이에요.',
