@@ -41,7 +41,6 @@ export function SocialButtons({ verb, disabled, onError }: Props) {
         className={`${styles.brandButton} ${styles.kakao}`}
         disabled={busy}
         aria-busy={pending === 'kakao'}
-        aria-label={`카카오로 ${verb}`}
         onClick={() => start('kakao')}
       >
         <svg className={styles.brandLogo} viewBox="13 14 22 21" aria-hidden="true">
@@ -54,7 +53,6 @@ export function SocialButtons({ verb, disabled, onError }: Props) {
         className={`${styles.brandButton} ${styles.google}`}
         disabled={busy}
         aria-busy={pending === 'google'}
-        aria-label={`구글로 ${verb}`}
         onClick={() => start('google')}
       >
         {/* 공식 아이콘 이미지(40px 칸 가운데 20px이 G 로고)에서 가장자리 테두리만 잘라 보여준다 */}

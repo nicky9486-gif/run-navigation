@@ -1,6 +1,6 @@
 import { FunctionsHttpError, type User } from '@supabase/supabase-js'
 import { initialCallbackError, supabase } from '../lib/supabase'
-import { captchaToken } from './captcha'
+import { captchaToken, whenIdle } from './captcha'
 import { callbackErrorMessage } from './errors'
 
 export type OAuthProvider = 'kakao' | 'google'
@@ -40,6 +40,8 @@ export function ensureSession(): Promise<void> {
   ensuring ??= (async () => {
     const { data } = await supabase.auth.getSession()
     if (data.session) return
+    // 첫 방문: 익명 접속용 봇 확인은 화면이 그려진 뒤에 (docs/perf.md)
+    await whenIdle()
     const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken: await captchaToken() } })
     if (error) throw error
   })().finally(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { signInWithEmail } from '../auth/authActions'
@@ -13,8 +13,6 @@ export function Login() {
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => prefetchCaptcha(), [])
 
   if (auth.status === 'ready' && !auth.isAnonymous) return <Navigate to="/me" replace />
 
@@ -61,7 +59,8 @@ export function Login() {
           또는
         </div>
 
-        <form className={styles.form} onSubmit={onSubmit}>
+        {/* 입력칸을 누르는 순간 봇 확인을 시작해 두면 입력하는 동안 끝난다 (첫 화면 그리기와는 겹치지 않게) */}
+        <form className={styles.form} onSubmit={onSubmit} onFocus={prefetchCaptcha}>
           <label className={styles.field}>
             이메일
             <input className={styles.input} name="email" type="email" autoComplete="email" required placeholder="you@example.com" />

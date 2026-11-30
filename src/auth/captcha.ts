@@ -18,6 +18,17 @@ const captchaError = () => Object.assign(new Error('captcha_failed'), { code: 'c
 
 let loading: Promise<Turnstile> | null = null
 
+/** 첫 화면 그리기(지도 포함)와 경쟁하지 않게 페이지 로드가 끝나고 1.5초 뒤 한가할 때까지 기다린다 (Turnstile 문서가 220KB라 첫 그리기와 겹치면 크게 느려진다) */
+export function whenIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    const idle = () =>
+      setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(() => resolve(), { timeout: 1000 }) : resolve()), 1500)
+    if (document.readyState === 'complete') return idle()
+    const cap = setTimeout(idle, 3000)
+    window.addEventListener('load', () => (clearTimeout(cap), idle()), { once: true })
+  })
+}
+
 function load(): Promise<Turnstile> {
   loading ??= new Promise<Turnstile>((resolve, reject) => {
     if (window.turnstile) return resolve(window.turnstile)
@@ -55,7 +66,7 @@ export async function captchaToken(): Promise<string> {
 const PREFETCH_TTL_MS = 240_000
 let prefetched: { token: Promise<string>; at: number } | null = null
 
-/** 확인에 몇 초 걸리므로 로그인 화면을 여는 순간 미리 받아 두어, 버튼을 누른 뒤 기다리지 않게 한다 */
+/** 확인에 몇 초 걸리므로 입력을 시작할 때 미리 받아 두어, 버튼을 누른 뒤 기다리지 않게 한다 */
 export function prefetchCaptcha(): void {
   if (prefetched && Date.now() - prefetched.at < PREFETCH_TTL_MS) return
   const token = solve()
