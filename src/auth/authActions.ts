@@ -85,15 +85,15 @@ export async function signUpWithEmail(nickname: string, email: string, password:
     if (error) throw error
     return signed.session ? 'done' : 'check_email'
   }
-  // 지난번에 이메일만 바뀌고 비밀번호에서 실패했다면 이메일 단계는 건너뛴다
-  if (user.email !== email) {
+  // 이미 인증까지 마친 같은 이메일이면 이메일 단계는 건너뛴다
+  if (user.email !== email || !user.email_confirmed_at) {
     const { data: updated, error } = await supabase.auth.updateUser(
       { email, data: { nickname } },
       { emailRedirectTo: `${window.location.origin}/signup?step=password` },
     )
     if (error) throw error
-    // 인증이 켜져 있으면 이메일은 인증 전까지 바뀌지 않고 대기(new_email) 상태가 된다
-    if (updated.user?.email !== email) return 'check_email'
+    // 익명 계정은 이메일이 바로 붙지만 인증 전(email_confirmed_at 없음)이라, 여기서 비밀번호를 정하면 validation_failed가 난다
+    if (updated.user?.email !== email || !updated.user.email_confirmed_at) return 'check_email'
   }
   await setPassword(password)
   return 'done'

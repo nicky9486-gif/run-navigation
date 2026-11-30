@@ -24,7 +24,7 @@ export function Login() {
     auth.clearError()
     try {
       await signInWithEmail(String(form.get('email')).trim(), String(form.get('password')))
-      navigate('/me', { replace: true })
+      navigate('/', { replace: true })
     } catch (e) {
       setError(authErrorMessage(e))
       setPending(false)
