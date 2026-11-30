@@ -10,7 +10,10 @@ export interface Kpi {
   runs_started: number
   runs_reported: number
   boarding_success_rate: number | null
+  /** 이상치(예측의 30% 미만·3배 초과)를 뺀 평균 (supabase/migrations/20261130000002) */
   mean_abs_eta_error_ratio: number | null
+  eta_included: number
+  eta_excluded: number
   by_judge_mode: (Breakdown & { judge_mode: 'normal' | 'sprint' })[]
   by_pace_source: (Breakdown & { pace_source: 'user' | 'default' })[]
   by_crosswalk_count: (Breakdown & { crosswalk_count: number })[]

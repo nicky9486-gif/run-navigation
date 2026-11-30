@@ -156,7 +156,7 @@ function KpiView({ kpi }: { kpi: Kpi }) {
         {kpi.runs_reported < MIN_SAMPLE && <p className={styles.caption}>탑승 결과가 {kpi.runs_reported}건이라 비율은 참고용이에요 ({MIN_SAMPLE}건 이상 권장).</p>}
         <dl className={styles.tiles}>
           <Tile label="탑승 성공률" value={percent(kpi.boarding_success_rate)} note={`목표 80% 이상 · 결과 ${kpi.runs_reported}건`} met={boardingMet} />
-          <Tile label="ETA 평균 오차" value={percent(kpi.mean_abs_eta_error_ratio)} note="목표 ±10% 이내 · 도착 누른 러닝 기준" met={etaMet} />
+          <Tile label="ETA 평균 오차" value={percent(kpi.mean_abs_eta_error_ratio)} note={`목표 ±10% 이내 · ${kpi.eta_included}건 기준 · 이상치 ${kpi.eta_excluded}건 제외`} met={etaMet} />
           <Tile label="결과 보고율" value={percent(reportRate)} note={`보고 ${kpi.runs_reported} / 러닝 시작 ${kpi.runs_started}`} />
           <Tile label="활성 사용자" value={`${kpi.active_users}명`} note="기간 안에 검색한 사용자" />
           <Tile label="재방문율" value={percent(kpi.revisit_rate)} note="서로 다른 날 2일 이상 검색" />
