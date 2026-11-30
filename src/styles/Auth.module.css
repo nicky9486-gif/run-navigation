@@ -381,3 +381,11 @@
   align-items: center;
   font-weight: 700;
 }
+
+.forgot {
+  align-self: flex-end;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}

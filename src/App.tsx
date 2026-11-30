@@ -12,6 +12,8 @@ const Me = page(() => import('./pages/Me'), 'Me')
 const NotFound = page(() => import('./pages/NotFound'), 'NotFound')
 const Pace = page(() => import('./pages/Pace'), 'Pace')
 const Privacy = page(() => import('./pages/Privacy'), 'Privacy')
+const ForgotPassword = page(() => import('./pages/ForgotPassword'), 'ForgotPassword')
+const ResetPassword = page(() => import('./pages/ResetPassword'), 'ResetPassword')
 const Result = page(() => import('./pages/Result'), 'Result')
 const Running = page(() => import('./pages/Running'), 'Running')
 const Signup = page(() => import('./pages/Signup'), 'Signup')
@@ -34,6 +36,8 @@ export function App() {
         <Route path="/result/:id" element={<Result />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/forgot" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

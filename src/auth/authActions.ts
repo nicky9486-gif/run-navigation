@@ -68,25 +68,52 @@ export async function continueWithProvider(provider: OAuthProvider): Promise<voi
   }
 }
 
-/** 익명 계정을 이메일 계정으로 바꾼다. 메일 인증은 꺼져 있다(docs/erd.md 결정 16). */
-export async function signUpWithEmail(nickname: string, email: string, password: string): Promise<void> {
+/**
+ * 익명 계정을 이메일 계정으로 바꾼다.
+ * 가입 이메일 인증이 켜져 있으면 인증 메일만 보내고 'check_email'을 돌려준다. 비밀번호는 메일 링크로 돌아온 뒤 정한다
+ * (Supabase 규칙: 익명 계정은 이메일 인증을 마친 뒤에 비밀번호를 정할 수 있다). 인증이 꺼져 있으면 바로 끝낸다
+ */
+export async function signUpWithEmail(nickname: string, email: string, password: string): Promise<'done' | 'check_email'> {
   const { data } = await supabase.auth.getSession()
   const user = data.session?.user
   if (!user) {
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { nickname }, captchaToken: await captchaToken() } })
+    const { data: signed, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { nickname }, captchaToken: await captchaToken(), emailRedirectTo: `${window.location.origin}/me` },
+    })
     if (error) throw error
-    return
+    return signed.session ? 'done' : 'check_email'
   }
   // 지난번에 이메일만 바뀌고 비밀번호에서 실패했다면 이메일 단계는 건너뛴다
   if (user.email !== email) {
-    const { error } = await supabase.auth.updateUser({ email, data: { nickname } })
+    const { data: updated, error } = await supabase.auth.updateUser(
+      { email, data: { nickname } },
+      { emailRedirectTo: `${window.location.origin}/signup?step=password` },
+    )
     if (error) throw error
+    // 인증이 켜져 있으면 이메일은 인증 전까지 바뀌지 않고 대기(new_email) 상태가 된다
+    if (updated.user?.email !== email) return 'check_email'
   }
-  const { error: passwordError } = await supabase.auth.updateUser({ password })
-  if (passwordError) throw passwordError
-  // updateUser는 새 JWT를 주지 않아 is_anonymous가 true로 남는다 (spike S7)
+  await setPassword(password)
+  return 'done'
+}
+
+/** 비밀번호를 정하고 새 토큰을 받는다 (updateUser는 새 JWT를 주지 않아 is_anonymous가 남는다, spike S7) */
+export async function setPassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
   const { error: refreshError } = await supabase.auth.refreshSession()
   if (refreshError) throw refreshError
+}
+
+/** 비밀번호 찾기: 재설정 링크 메일. 가입 여부는 알려 주지 않는다(없는 이메일도 같은 안내) */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+    captchaToken: await captchaToken(),
+  })
+  if (error) throw error
 }
 
 /** 기존 이메일 계정으로 로그인한다. 지금 익명 기록은 버린다(docs/erd.md 결정 3). */

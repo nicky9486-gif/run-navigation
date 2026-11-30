@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { signUpWithEmail } from '../auth/authActions'
+import { setPassword, signUpWithEmail } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
 import { BackHeader } from '../components/BackHeader'
 import { SocialButtons } from '../components/SocialButtons'
@@ -14,8 +14,14 @@ export function Signup() {
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 인증 메일을 보낸 주소 (가입 이메일 인증이 켜져 있을 때)
+  const [sentTo, setSentTo] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  // 인증 메일 링크로 돌아오면 이메일은 확인된 상태 → 비밀번호만 정하면 가입 완료
+  const passwordStep = params.get('step') === 'password'
 
-  if (auth.status === 'ready' && !auth.isAnonymous) return <Navigate to="/me" replace />
+  if (auth.status === 'ready' && !auth.isAnonymous && !passwordStep) return <Navigate to="/me" replace />
+  if (passwordStep) return <PasswordStep />
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -31,7 +37,11 @@ export function Signup() {
     setError(null)
     auth.clearError()
     try {
-      await signUpWithEmail(nickname, email, password)
+      if ((await signUpWithEmail(nickname, email, password)) === 'check_email') {
+        setSentTo(email)
+        setPending(false)
+        return
+      }
       navigate('/me', { replace: true })
     } catch (e) {
       setError(authErrorMessage(e))
@@ -58,6 +68,17 @@ export function Signup() {
           <p role="alert" className={styles.error}>
             {message}
           </p>
+        )}
+
+        {sentTo && (
+          <section className={styles.card} aria-labelledby="verify-title" role="status">
+            <h2 id="verify-title" className={styles.cardTitle}>
+              메일함을 확인해 주세요
+            </h2>
+            <p className={styles.cardText}>
+              {sentTo}로 인증 메일을 보냈어요. 메일 속 링크를 누르면 비밀번호를 한 번 더 입력하고 가입이 끝나요. 메일이 안 보이면 스팸함도 확인해 주세요.
+            </p>
+          </section>
         )}
 
         <SocialButtons verb="가입" disabled={notReady || pending} onError={setError} />
@@ -89,6 +110,69 @@ export function Signup() {
         </form>
 
         <p className={styles.note}>가입하면 지금까지의 추천·탑승 기록이 새 계정으로 그대로 이어져요.</p>
+      </main>
+    </div>
+  )
+}
+
+/** 인증 메일 링크로 돌아온 뒤: 비밀번호를 정하면 가입 완료 (기록은 그대로 이어진다) */
+function PasswordStep() {
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password'))
+    if (password.length < MIN_PASSWORD) return setError(`비밀번호는 ${MIN_PASSWORD}자 이상이어야 해요.`)
+    if (password !== String(form.get('confirm'))) return setError('두 비밀번호가 같지 않아요.')
+    setPending(true)
+    setError(null)
+    try {
+      await setPassword(password)
+      navigate('/me', { replace: true })
+    } catch (e) {
+      setError(authErrorMessage(e))
+      setPending(false)
+    }
+  }
+
+  const verified = auth.status === 'ready' && auth.user?.email
+  return (
+    <div className={styles.page}>
+      <BackHeader to="/" />
+      <main className={styles.main}>
+        <h1 className={styles.title}>이메일 인증 완료</h1>
+        {auth.status === 'loading' && <div className={`${styles.skeleton} ${styles.skeletonTall}`} aria-busy="true" aria-label="확인하는 중" />}
+        {auth.status !== 'loading' && !verified && (
+          <p role="alert" className={styles.error}>
+            {auth.error ?? '인증 링크가 만료됐거나 잘못됐어요. 가입을 다시 시도해 주세요.'}
+          </p>
+        )}
+        {verified && (
+          <form className={styles.form} onSubmit={onSubmit}>
+            <p className={styles.cardText}>{auth.user!.email} 인증을 마쳤어요. 로그인에 쓸 비밀번호를 정하면 가입이 끝나요.</p>
+            <label className={styles.field}>
+              비밀번호 ({MIN_PASSWORD}자 이상)
+              <input className={styles.input} name="password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} />
+            </label>
+            <label className={styles.field}>
+              비밀번호 확인
+              <input className={styles.input} name="confirm" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} />
+            </label>
+            {error && (
+              <p role="alert" className={styles.error}>
+                {error}
+              </p>
+            )}
+            <button type="submit" className={styles.primary} disabled={pending}>
+              {pending ? '처리 중…' : '가입 완료'}
+            </button>
+          </form>
+        )}
       </main>
     </div>
   )

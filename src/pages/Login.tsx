@@ -67,6 +67,9 @@ export function Login() {
             비밀번호
             <input className={styles.input} name="password" type="password" autoComplete="current-password" required />
           </label>
+          <Link to="/forgot" className={styles.forgot}>
+            비밀번호를 잊으셨나요?
+          </Link>
           <button type="submit" className={styles.primary} disabled={notReady || pending}>
             {pending ? '로그인 중…' : '로그인'}
           </button>
