@@ -23,6 +23,9 @@ function readCallbackError(): CallbackError | null {
 
 export const initialCallbackError = readCallbackError()
 
+// 메일 인증 링크는 성공했을 때만 ?code= 를 붙여 돌려보낸다. 다른 기기·브라우저에서 열면 이 코드로 로그인은 못 해도 인증 자체는 끝난 상태다
+export const landedWithAuthCode = new URLSearchParams(window.location.search).has('code')
+
 export const supabase = createClient(url, key, {
   auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
 })

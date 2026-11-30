@@ -107,6 +107,14 @@ export async function setPassword(password: string): Promise<void> {
   if (refreshError) throw refreshError
 }
 
+/** 가입하던 창에서: 이메일 인증이 끝났으면(다른 기기에서 링크를 눌렀어도) 입력해 둔 비밀번호로 가입을 마친다 */
+export async function finishEmailSignup(password: string): Promise<boolean> {
+  const { data, error } = await supabase.auth.getUser()
+  if (error || !data.user?.email_confirmed_at) return false
+  await setPassword(password)
+  return true
+}
+
 /** 비밀번호 찾기: 재설정 링크 메일. 가입 여부는 알려 주지 않는다(없는 이메일도 같은 안내) */
 export async function requestPasswordReset(email: string): Promise<void> {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {

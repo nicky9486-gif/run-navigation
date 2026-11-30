@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { setPassword, signUpWithEmail } from '../auth/authActions'
+import { finishEmailSignup, setPassword, signUpWithEmail } from '../auth/authActions'
 import { authErrorMessage } from '../auth/errors'
 import { BackHeader } from '../components/BackHeader'
 import { SocialButtons } from '../components/SocialButtons'
+import { landedWithAuthCode } from '../lib/supabase'
 import styles from '../styles/Auth.module.css'
 
 const MIN_PASSWORD = 8
@@ -19,6 +20,30 @@ export function Signup() {
   const [params] = useSearchParams()
   // 인증 메일 링크로 돌아오면 이메일은 확인된 상태 → 비밀번호만 정하면 가입 완료
   const passwordStep = params.get('step') === 'password'
+  const passwordRef = useRef('')
+
+  // 인증 메일을 보낸 뒤: 링크를 어느 기기에서 누르든 이 창이 인증 완료를 알아채고 가입을 마친다
+  useEffect(() => {
+    if (!sentTo) return
+    let busy = false
+    const check = async () => {
+      if (busy) return
+      busy = true
+      try {
+        if (await finishEmailSignup(passwordRef.current)) navigate('/me', { replace: true })
+      } catch (e) {
+        setError(authErrorMessage(e))
+      } finally {
+        busy = false
+      }
+    }
+    const timer = window.setInterval(check, 4000)
+    window.addEventListener('focus', check)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+    }
+  }, [sentTo, navigate])
 
   if (auth.status === 'ready' && !auth.isAnonymous && !passwordStep) return <Navigate to="/me" replace />
   if (passwordStep) return <PasswordStep />
@@ -38,6 +63,7 @@ export function Signup() {
     auth.clearError()
     try {
       if ((await signUpWithEmail(nickname, email, password)) === 'check_email') {
+        passwordRef.current = password
         setSentTo(email)
         setPending(false)
         return
@@ -76,7 +102,7 @@ export function Signup() {
               메일함을 확인해 주세요
             </h2>
             <p className={styles.cardText}>
-              {sentTo}로 인증 메일을 보냈어요. 메일 속 링크를 누르면 비밀번호를 한 번 더 입력하고 가입이 끝나요. 메일이 안 보이면 스팸함도 확인해 주세요.
+              {sentTo}로 인증 메일을 보냈어요. 메일 속 링크를 누르면 이 화면에서 가입이 자동으로 끝나요(휴대폰에서 눌러도 돼요). 메일이 안 보이면 스팸함도 확인해 주세요.
             </p>
           </section>
         )}
@@ -140,14 +166,22 @@ function PasswordStep() {
     }
   }
 
-  const verified = auth.status === 'ready' && auth.user?.email
+  // 다른 창에서 이미 가입을 마쳤으면 바로 넘어간다
+  if (auth.status === 'ready' && !auth.isAnonymous && !pending) return <Navigate to="/me" replace />
+  const verified = auth.status === 'ready' && auth.user?.email && auth.user.email_confirmed_at
+  const verifiedElsewhere = !verified && landedWithAuthCode && !auth.error
   return (
     <div className={styles.page}>
       <BackHeader to="/" />
       <main className={styles.main}>
         <h1 className={styles.title}>이메일 인증 완료</h1>
         {auth.status === 'loading' && <div className={`${styles.skeleton} ${styles.skeletonTall}`} aria-busy="true" aria-label="확인하는 중" />}
-        {auth.status !== 'loading' && !verified && (
+        {auth.status !== 'loading' && verifiedElsewhere && (
+          <section className={styles.card} role="status">
+            <p className={styles.cardText}>인증을 마쳤어요. 가입하기를 누른 창(또는 기기)으로 돌아가면 가입이 자동으로 끝나요. 이 창은 닫아도 돼요.</p>
+          </section>
+        )}
+        {auth.status !== 'loading' && !verified && !verifiedElsewhere && (
           <p role="alert" className={styles.error}>
             {auth.error ?? '인증 링크가 만료됐거나 잘못됐어요. 가입을 다시 시도해 주세요.'}
           </p>
